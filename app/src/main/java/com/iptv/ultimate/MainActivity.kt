@@ -156,10 +156,10 @@ private fun IptvHome() {
             it.name.contains(search, true) || it.category.contains(search, true)
         }
         val contentCount = if (selectedType == "series") visibleSeries.size else visibleChannels.size
-        Text("İÇERİK  •  \$contentCount", color = Color.LightGray, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text("İÇERİK  •  $contentCount", color = Color.LightGray, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.weight(1f)) {
             if (selectedType == "series") {
-                items(visibleSeries, key = { "series_\${it.id}" }) { series ->
+                items(visibleSeries, key = { "series_${it.id}" }) { series ->
                     Row(
                         Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(12.dp))
                             .clickable {
