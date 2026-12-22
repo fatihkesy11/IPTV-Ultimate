@@ -15,6 +15,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
@@ -74,6 +76,8 @@ private fun IptvHome() {
     var status by remember { mutableStateOf("M3U bağlantınızı ekleyerek başlayın.") }
     var loading by remember { mutableStateOf(false) }
     var addDialog by remember { mutableStateOf(false) }
+    var manageDialog by remember { mutableStateOf(false) }
+    var savedPlaylistUrls by remember { mutableStateOf(emptyList<String>()) }
     var xtreamDialog by remember { mutableStateOf(false) }
     var xtreamServer by remember { mutableStateOf("") }
     var xtreamUsername by remember { mutableStateOf("") }
@@ -114,7 +118,10 @@ private fun IptvHome() {
                 Text("Tüm yayınların tek yerde", color = Color.LightGray, fontSize = 12.sp)
             }
             FilledTonalIconButton(onClick = { addDialog = true }) { Icon(Icons.Default.Add, "M3U listesi ekle") }
-            Spacer(Modifier.width(6.dp))
+            IconButton(onClick = {
+                savedPlaylistUrls = preferences.getStringSet("playlists", emptySet()).orEmpty().toList().sorted()
+                manageDialog = true
+            }) { Icon(Icons.Default.List, "Listeleri yönet", tint = Color.White) }
             TextButton(onClick = { xtreamDialog = true }) { Text("XTREAM") }
         }
         Spacer(Modifier.height(16.dp))
@@ -205,6 +212,59 @@ private fun IptvHome() {
                 }
             }
         }
+    }
+
+    if (manageDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!loading) manageDialog = false },
+            title = { Text("Kayıtlı M3U listeleri") },
+            text = {
+                if (savedPlaylistUrls.isEmpty()) {
+                    Text("Henüz kayıtlı M3U listesi yok.")
+                } else {
+                    LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                        items(savedPlaylistUrls, key = { it }) { playlistUrl ->
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    playlistUrl,
+                                    color = Color.White,
+                                    maxLines = 2,
+                                    modifier = Modifier.weight(1f),
+                                    fontSize = 12.sp
+                                )
+                                IconButton(
+                                    enabled = !loading,
+                                    onClick = {
+                                        val remaining = savedPlaylistUrls.filterNot { it == playlistUrl }
+                                        savedPlaylistUrls = remaining
+                                        preferences.edit().putStringSet("playlists", remaining.toSet()).apply()
+                                        scope.launch {
+                                            loading = true
+                                            val restored = mutableListOf<Channel>()
+                                            remaining.forEach { savedUrl ->
+                                                runCatching { withContext(Dispatchers.IO) { repository.load(savedUrl) } }
+                                                    .onSuccess { restored.addAll(it) }
+                                            }
+                                            channels = restored.distinctBy { it.url }
+                                            status = "\${remaining.size} kayıtlı liste kaldı."
+                                            loading = false
+                                        }
+                                    }
+                                ) {
+                                    Icon(Icons.Default.Delete, "Listeyi sil", tint = Color.LightGray)
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { manageDialog = false }) { Text("TAMAM") }
+            }
+        )
     }
 
     if (selectedSeries != null) {
