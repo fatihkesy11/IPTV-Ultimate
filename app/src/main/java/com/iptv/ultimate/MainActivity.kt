@@ -1,5 +1,6 @@
 package com.iptv.ultimate
 
+import android.content.Context
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -63,6 +64,27 @@ private fun IptvHome() {
     var status by remember { mutableStateOf("M3U bağlantınızı ekleyerek başlayın.") }
     var loading by remember { mutableStateOf(false) }
     var addDialog by remember { mutableStateOf(false) }
+    val preferences = remember {
+        context.getSharedPreferences("iptv_ultimate", Context.MODE_PRIVATE)
+    }
+
+    LaunchedEffect(Unit) {
+        val savedPlaylists = preferences.getStringSet("playlists", emptySet()).orEmpty().toList()
+        if (savedPlaylists.isNotEmpty()) {
+            loading = true
+            status = "Kayıtlı listeler yükleniyor…"
+            val restored = mutableListOf<Channel>()
+            savedPlaylists.forEach { savedUrl ->
+                runCatching { repository.load(savedUrl) }
+                    .onSuccess { restored.addAll(it) }
+                    .onFailure { status = it.message ?: "Bir kayıtlı liste yüklenemedi." }
+            }
+            channels = restored.distinctBy { it.url }
+            if (channels.isNotEmpty()) status = "${channels.size} kanal hazır."
+            else if (status == "Kayıtlı listeler yükleniyor…") status = "Kayıtlı liste bulunamadı."
+            loading = false
+        }
+    }
 
     Column(Modifier.fillMaxSize().background(Background).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -146,8 +168,12 @@ private fun IptvHome() {
                         status = "Liste indiriliyor ve kontrol ediliyor…"
                         runCatching { repository.load(url.trim()) }
                             .onSuccess {
-                                channels = it
-                                status = "${it.size} kanal yüklendi."
+                                val saved = preferences.getStringSet("playlists", emptySet()).orEmpty().toMutableSet()
+                                saved.add(url.trim())
+                                preferences.edit().putStringSet("playlists", saved).apply()
+                                channels = (channels + it).distinctBy { channel -> channel.url }
+                                status = "${it.size} kanal eklendi. Toplam ${channels.size} kanal."
+                                url = ""
                                 addDialog = false
                             }
                             .onFailure { status = it.message ?: "Liste yüklenemedi." }
