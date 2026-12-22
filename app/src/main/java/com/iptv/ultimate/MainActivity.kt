@@ -404,7 +404,7 @@ private fun IptvHome() {
                             val cleanUrl = url.trim()
                             require(profileName.isNotBlank()) { "Profil adı girin." }
                             require(cleanUrl.startsWith("http://") || cleanUrl.startsWith("https://")) { "Geçerli bir M3U bağlantısı girin." }
-                            require(!cleanUrl.contains(Regex("[\\\\r\\\\n,;]"))) { "Her profile yalnızca bir bağlantı ekleyin." }
+                            require(!cleanUrl.contains("\n") && !cleanUrl.contains("\r") && !cleanUrl.contains(",") && !cleanUrl.contains(";")) { "Her profile yalnızca bir bağlantı ekleyin." }
                             val imported = repository.load(cleanUrl)
                             val profile = PlaylistProfile(java.util.UUID.randomUUID().toString(), profileName.trim(), cleanUrl)
                             val updated = profiles + profile; profiles = updated
