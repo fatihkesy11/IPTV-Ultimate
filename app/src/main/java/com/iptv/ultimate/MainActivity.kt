@@ -114,7 +114,7 @@ private fun IptvHome() {
     var xtreamUsername by remember { mutableStateOf("") }
     var xtreamPassword by remember { mutableStateOf("") }
     var xtreamProfileName by remember { mutableStateOf("") }
-    var epgUrl by remember { mutableStateOf(preferencesEpgUrl(context)) }
+    var epgUrl by remember { mutableStateOf("") }
     var epgPrograms by remember { mutableStateOf(emptyList<EpgProgram>()) }
     var epgDialog by remember { mutableStateOf(false) }
     var loadingEpg by remember { mutableStateOf(false) }
@@ -161,8 +161,16 @@ private fun IptvHome() {
             }.onFailure { status = it.message ?: "Profil yüklenemedi." }
             loading = false
         }
-        if (epgUrl.isNotBlank()) {
-            runCatching { xmlTvRepository.load(epgUrl) }.onSuccess { epgPrograms = it }
+    }
+
+    LaunchedEffect(activeProfileId) {
+        val savedEpgUrl = preferencesEpgUrl(context, activeProfileId)
+        epgUrl = savedEpgUrl
+        epgPrograms = emptyList()
+        if (savedEpgUrl.isNotBlank()) {
+            runCatching { xmlTvRepository.load(savedEpgUrl) }
+                .onSuccess { if (activeProfileId.isNotBlank()) epgPrograms = it }
+                .onFailure { status = it.message ?: "EPG yüklenemedi." }
         }
     }
 
@@ -487,7 +495,7 @@ private fun IptvHome() {
                             val loaded = xmlTvRepository.load(clean)
                             require(loaded.isNotEmpty()) { "XMLTV içinde program bulunamadı." }
                             epgPrograms = loaded
-                            preferencesEpgSave(context, clean)
+                            preferencesEpgSave(context, activeProfileId, clean)
                             status = loaded.size.toString() + " EPG programı yüklendi."
                             epgDialog = false
                         }.onFailure { status = it.message ?: "EPG yüklenemedi." }
@@ -598,11 +606,17 @@ private fun IptvHome() {
 }
 
 
-private fun preferencesEpgUrl(context: Context): String =
-    context.getSharedPreferences("iptv_ultimate", Context.MODE_PRIVATE).getString("xmltv_url", "").orEmpty()
+private fun preferencesEpgUrl(context: Context, profileId: String): String {
+    val preferences = context.getSharedPreferences("iptv_ultimate", Context.MODE_PRIVATE)
+    if (profileId.isBlank()) return ""
+    return preferences.getString("xmltv_url_$profileId", null)
+        ?: preferences.getString("xmltv_url", "").orEmpty() // migrate older global EPG setting
+}
 
-private fun preferencesEpgSave(context: Context, address: String) {
-    context.getSharedPreferences("iptv_ultimate", Context.MODE_PRIVATE).edit().putString("xmltv_url", address).apply()
+private fun preferencesEpgSave(context: Context, profileId: String, address: String) {
+    if (profileId.isBlank()) return
+    context.getSharedPreferences("iptv_ultimate", Context.MODE_PRIVATE).edit()
+        .putString("xmltv_url_$profileId", address).apply()
 }
 
 private fun normalizeEpgName(value: String): String = value.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() }
