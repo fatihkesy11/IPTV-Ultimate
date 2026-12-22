@@ -47,6 +47,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.iptv.ultimate.data.Channel
@@ -87,6 +89,20 @@ private fun IptvHome() {
     val xmlTvRepository = remember { XmlTvRepository() }
     val player = remember { ExoPlayer.Builder(context).build() }
     DisposableEffect(Unit) { onDispose { player.release() } }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                playbackError = error.localizedMessage ?: "Yayın başlatılamadı. Bağlantıyı kontrol edin."
+                playbackBuffering = false
+            }
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                playbackBuffering = playbackState == Player.STATE_BUFFERING
+                if (playbackState == Player.STATE_READY) playbackError = null
+            }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
     var url by remember { mutableStateOf("") }
     var channels by remember { mutableStateOf(emptyList<Channel>()) }
     var seriesItems by remember { mutableStateOf(emptyList<SeriesItem>()) }
@@ -94,6 +110,8 @@ private fun IptvHome() {
     var seriesEpisodes by remember { mutableStateOf(emptyList<Channel>()) }
     var loadingSeries by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<Channel?>(null) }
+    var playbackError by remember { mutableStateOf<String?>(null) }
+    var playbackBuffering by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
     var showSearch by remember { mutableStateOf(false) }
     var selectedType by remember { mutableStateOf("all") }
@@ -179,6 +197,8 @@ private fun IptvHome() {
         recentIds = (listOf(channel.id) + recentIds.filterNot { it == channel.id }).take(30)
         if (activeProfileId.isNotBlank()) preferences.edit().putString("recent_$activeProfileId", recentIds.joinToString("|")).apply()
         selected = channel
+        playbackError = null
+        playbackBuffering = true
         player.setMediaItem(MediaItem.fromUri(Uri.parse(channel.url)))
         player.prepare()
         player.play()
@@ -247,6 +267,25 @@ private fun IptvHome() {
                     },
                     modifier = Modifier.fillMaxWidth().weight(1f)
                 )
+                if (playbackBuffering) {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                        CircularProgressIndicator(Modifier.size(16.dp), color = Violet, strokeWidth = 2.dp)
+                        Spacer(Modifier.width(9.dp))
+                        Text("Yayın yükleniyor…", color = Color(0xFFB9C7E4), fontSize = 12.sp)
+                    }
+                }
+                playbackError?.let { message ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).background(Color(0xFF3A1D2A), RoundedCornerShape(10.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(message, Modifier.weight(1f), color = Color(0xFFFFC4C4), fontSize = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        TextButton(onClick = {
+                            playbackError = null
+                            playbackBuffering = true
+                            player.setMediaItem(MediaItem.fromUri(Uri.parse(activeItem.url)))
+                            player.prepare()
+                            player.play()
+                        }) { Text("TEKRAR DENE", color = Color.White, fontWeight = FontWeight.Bold) }
+                    }
+                }
                 Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton(enabled = previousItem != null, onClick = { previousItem?.let(playChannel) }) {
                         Text("‹  ÖNCEKİ", color = if (previousItem != null) Color.White else Color.Gray)
