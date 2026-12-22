@@ -1,0 +1,163 @@
+package com.iptv.ultimate
+
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
+import com.iptv.ultimate.data.Channel
+import com.iptv.ultimate.data.PlaylistRepository
+import kotlinx.coroutines.launch
+
+private val Background = Color(0xFF090B12)
+private val SurfaceDark = Color(0xFF171B29)
+private val Violet = Color(0xFF8065FF)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            MaterialTheme(colorScheme = darkColorScheme(primary = Violet, background = Background, surface = SurfaceDark)) {
+                IptvHome()
+            }
+        }
+    }
+}
+
+@Composable
+private fun IptvHome() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val repository = remember { PlaylistRepository() }
+    val player = remember { ExoPlayer.Builder(context).build() }
+    DisposableEffect(Unit) { onDispose { player.release() } }
+
+    var url by remember { mutableStateOf("") }
+    var channels by remember { mutableStateOf(emptyList<Channel>()) }
+    var selected by remember { mutableStateOf<Channel?>(null) }
+    var search by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("M3U bağlantınızı ekleyerek başlayın.") }
+    var loading by remember { mutableStateOf(false) }
+    var addDialog by remember { mutableStateOf(false) }
+
+    Column(Modifier.fillMaxSize().background(Background).padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Default.LiveTv, null, tint = Violet, modifier = Modifier.size(34.dp))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text("IPTV ULTIMATE", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black)
+                Text("Tüm yayınların tek yerde", color = Color.LightGray, fontSize = 12.sp)
+            }
+            FilledTonalIconButton(onClick = { addDialog = true }) { Icon(Icons.Default.Add, "Liste ekle") }
+        }
+        Spacer(Modifier.height(16.dp))
+        if (selected != null) {
+            Text(selected!!.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Spacer(Modifier.height(8.dp))
+            AndroidView(
+                factory = { viewContext -> PlayerView(viewContext).apply { this.player = player } },
+                update = { it.player = player },
+                modifier = Modifier.fillMaxWidth().height(220.dp)
+            )
+        } else {
+            Box(Modifier.fillMaxWidth().height(132.dp).background(SurfaceDark, RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Default.LiveTv, null, tint = Violet, modifier = Modifier.size(38.dp))
+                    Text("Keyifli seyirler", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(status, color = Color.LightGray, fontSize = 12.sp)
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(),
+            singleLine = true, placeholder = { Text("Kanal veya kategori ara") },
+            leadingIcon = { Icon(Icons.Default.Search, null) }
+        )
+        Spacer(Modifier.height(10.dp))
+        Text("KANALLAR  •  ${channels.size}", color = Color.LightGray, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.weight(1f)) {
+            items(channels.filter { it.name.contains(search, true) || it.group.contains(search, true) }, key = { it.id }) { channel ->
+                Row(
+                    Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(12.dp))
+                        .clickable {
+                            selected = channel
+                            player.setMediaItem(MediaItem.fromUri(Uri.parse(channel.url)))
+                            player.prepare()
+                            player.play()
+                        }.padding(13.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.LiveTv, null, tint = Violet)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(channel.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text(channel.group, color = Color.LightGray, fontSize = 11.sp)
+                    }
+                    Text("İZLE", color = Violet, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+
+    if (addDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!loading) addDialog = false },
+            title = { Text("M3U listesi ekle") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = url, onValueChange = { url = it },
+                        label = { Text("M3U / M3U8 bağlantısı") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                        singleLine = true
+                    )
+                    Text(status, color = Color.LightGray, fontSize = 12.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !loading, onClick = {
+                    scope.launch {
+                        loading = true
+                        status = "Liste indiriliyor ve kontrol ediliyor…"
+                        runCatching { repository.load(url.trim()) }
+                            .onSuccess {
+                                channels = it
+                                status = "${it.size} kanal yüklendi."
+                                addDialog = false
+                            }
+                            .onFailure { status = it.message ?: "Liste yüklenemedi." }
+                        loading = false
+                    }
+                }) {
+                    if (loading) CircularProgressIndicator(Modifier.size(18.dp)) else Text("YÜKLE")
+                }
+            },
+            dismissButton = { TextButton(enabled = !loading, onClick = { addDialog = false }) { Text("İPTAL") } }
+        )
+    }
+}
