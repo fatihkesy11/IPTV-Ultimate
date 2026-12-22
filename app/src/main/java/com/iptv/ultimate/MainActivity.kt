@@ -211,12 +211,41 @@ private fun IptvHome() {
             }
         }
         if (selected != null) {
-            Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
+            val activeItem = selected!!
+            val playbackQueue = channels.filter { it.mediaType == activeItem.mediaType }
+            val activeIndex = playbackQueue.indexOfFirst { it.id == activeItem.id }
+            val previousItem = playbackQueue.getOrNull(activeIndex - 1)
+            val nextItem = playbackQueue.getOrNull(activeIndex + 1)
+            Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 8.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(selected!!.name, Modifier.weight(1f), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    TextButton(onClick = { player.stop(); selected = null }) { Text("KAPAT", color = Color(0xFF8065FF)) }
+                    Column(Modifier.weight(1f)) {
+                        Text(activeItem.name, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(activeItem.group.ifBlank { "IPTV Ultimate" }, color = Color(0xFF9AAAC8), fontSize = 12.sp)
+                    }
+                    TextButton(onClick = { player.stop(); selected = null }) { Text("KAPAT", color = Color(0xFF8065FF), fontWeight = FontWeight.Bold) }
                 }
-                AndroidView(factory = { c -> PlayerView(c).apply { this.player = player } }, update = { it.player = player }, modifier = Modifier.fillMaxWidth().weight(1f))
+                AndroidView(
+                    factory = { c -> PlayerView(c).apply {
+                        this.player = player
+                        useController = true
+                        controllerShowTimeoutMs = 4000
+                        setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                    } },
+                    update = { view ->
+                        view.player = player
+                        view.useController = true
+                    },
+                    modifier = Modifier.fillMaxWidth().weight(1f)
+                )
+                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    TextButton(enabled = previousItem != null, onClick = { previousItem?.let(playChannel) }) {
+                        Text("‹  ÖNCEKİ", color = if (previousItem != null) Color.White else Color.Gray)
+                    }
+                    Text("${if (activeIndex >= 0) activeIndex + 1 else 1} / ${playbackQueue.size}", color = Color(0xFF9AAAC8), fontSize = 12.sp)
+                    TextButton(enabled = nextItem != null, onClick = { nextItem?.let(playChannel) }) {
+                        Text("SONRAKİ  ›", color = if (nextItem != null) Color.White else Color.Gray)
+                    }
+                }
             }
         } else {
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
