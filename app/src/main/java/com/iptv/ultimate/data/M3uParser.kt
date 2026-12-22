@@ -1,7 +1,9 @@
 package com.iptv.ultimate.data
 
+import java.util.Locale
+
 object M3uParser {
-    private val attributePattern = Regex("""([\\w-]+)\\s*=\\s*"([^"]*)"""")
+    private val attributePattern = Regex("""([\w-]+)\s*=\s*"([^"]*)"""")
 
     fun parse(content: String): List<Channel> {
         val channels = mutableListOf<Channel>()
@@ -9,7 +11,6 @@ object M3uParser {
         var group = "Diğer"
         var logo: String? = null
         var tvgId: String? = null
-        var tvgName: String? = null
 
         content.lineSequence().forEach { raw ->
             val line = raw.trim().removePrefix("\uFEFF")
@@ -24,14 +25,13 @@ object M3uParser {
                     group = attributes["group-title"].orEmpty().ifBlank { "Diğer" }
                     logo = attributes["tvg-logo"]?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
                     tvgId = attributes["tvg-id"]?.takeIf { it.isNotBlank() }
-                    tvgName = attributes["tvg-name"]?.takeIf { it.isNotBlank() }
                 }
                 line.startsWith("#EXTGRP:", ignoreCase = true) -> {
                     group = line.substringAfter(':').trim().ifBlank { group }
                 }
                 line.startsWith("http://", ignoreCase = true) || line.startsWith("https://", ignoreCase = true) -> {
                     channels += Channel(
-                        id = "${channels.size}_${line.hashCode()}",
+                        id = "\${channels.size}_\${line.hashCode()}",
                         name = name,
                         url = line,
                         group = group,
@@ -42,7 +42,6 @@ object M3uParser {
                     group = "Diğer"
                     logo = null
                     tvgId = null
-                    tvgName = null
                 }
             }
         }
