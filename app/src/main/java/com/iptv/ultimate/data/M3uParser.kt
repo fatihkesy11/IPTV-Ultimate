@@ -9,7 +9,7 @@ object M3uParser {
         content.lineSequence().forEach { raw ->
             val line = raw.trim()
             if (line.startsWith("#EXTINF", true)) {
-                name = line.substringAfterLast(',', "Bilinmeyen kanal").trim().ifBlank { "Bilinmeyen kanal" }
+                name = line.substringAfter(',', "Bilinmeyen kanal").trim().ifBlank { "Bilinmeyen kanal" }
                 group = Regex("""group-title="([^"]*)"""").find(line)?.groupValues?.get(1)?.ifBlank { "Diğer" } ?: "Diğer"
                 logo = Regex("""tvg-logo="([^"]*)"""").find(line)?.groupValues?.get(1)?.ifBlank { null }
             } else if (line.startsWith("http://") || line.startsWith("https://")) {
