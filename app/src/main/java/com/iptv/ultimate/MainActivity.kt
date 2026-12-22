@@ -181,10 +181,10 @@ private fun IptvHome() {
         Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Row {
-                    Text("IPTV", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                    Text(" ULTIMATE", color = Color(0xFF8065FF), fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                    Text("IPTV", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                    Text(" ULTIMATE", color = Color(0xFF8065FF), fontSize = 27.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
                 }
-                Text("SINIRSIZ EĞLENCE DÜNYASI", color = Color(0xFF9AAAC8), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                Text("SINIRSIZ EĞLENCE DÜNYASI", color = Color(0xFF9AAAC8), fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             }
             IconButton(onClick = { search = if (search.isBlank()) " " else "" }) { Icon(Icons.Default.Search, "Ara", tint = Color.White) }
             IconButton(onClick = {
@@ -192,7 +192,7 @@ private fun IptvHome() {
                 manageDialog = true
             }) { Icon(Icons.Default.List, "Listeleri yönet", tint = Color.White) }
             FilledTonalButton(onClick = { addDialog = true }, colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color(0xFF202B49), contentColor = Color.White)) {
-                Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("Ekle", fontSize = 12.sp)
+                Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("Ekle", fontSize = 14.sp)
             }
         }
         if (search.isNotBlank() || channels.isNotEmpty() || seriesItems.isNotEmpty()) {
@@ -205,20 +205,20 @@ private fun IptvHome() {
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("all" to "Keşfet", "live" to "Canlı TV", "movie" to "Filmler", "series" to "Diziler", "favorites" to "Favoriler", "recent" to "Son izlenenler", "guide" to "TV Rehberi").forEach { pair ->
                 Surface(onClick = { selectedType = pair.first }, color = if (selectedType == pair.first) Color(0xFF8065FF) else Color(0xFF172139), shape = RoundedCornerShape(24.dp)) {
-                    Text(pair.second, Modifier.padding(horizontal = 18.dp, vertical = 9.dp), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(pair.second, Modifier.padding(horizontal = 18.dp, vertical = 9.dp), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
             Surface(onClick = { xtreamDialog = true }, color = Color(0xFF202B49), shape = RoundedCornerShape(24.dp)) {
-                Text("XTREAM GİRİŞ", Modifier.padding(horizontal = 14.dp, vertical = 9.dp), color = Color(0xFFE6BD71), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("XTREAM GİRİŞ", Modifier.padding(horizontal = 14.dp, vertical = 9.dp), color = Color(0xFFE6BD71), fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
             Surface(onClick = { selectedType = "guide"; epgDialog = epgPrograms.isEmpty() }, color = Color(0xFF1C2945), shape = RoundedCornerShape(24.dp)) {
-                Text("TV REHBERİ", Modifier.padding(horizontal = 14.dp, vertical = 9.dp), color = Color(0xFFB9A8FF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("TV REHBERİ", Modifier.padding(horizontal = 14.dp, vertical = 9.dp), color = Color(0xFFB9A8FF), fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
         }
         if (selected != null) {
             Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(selected!!.name, Modifier.weight(1f), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(selected!!.name, Modifier.weight(1f), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                     TextButton(onClick = { player.stop(); selected = null }) { Text("KAPAT", color = Color(0xFF8065FF)) }
                 }
                 AndroidView(factory = { c -> PlayerView(c).apply { this.player = player } }, update = { it.player = player }, modifier = Modifier.fillMaxWidth().weight(1f))
@@ -229,11 +229,11 @@ private fun IptvHome() {
                     item {
                         Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(238.dp).background(Brush.linearGradient(listOf(Color(0xFF34246B), Color(0xFF172747), Color(0xFF0B1428))), RoundedCornerShape(22.dp))) {
                             Column(Modifier.align(Alignment.CenterStart).padding(start = 23.dp, end = 92.dp)) {
-                                Text("IPTV ULTIMATE ORIGINAL", color = Color(0xFFB9A8FF), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                                Text("IPTV ULTIMATE ORIGINAL", color = Color(0xFFB9A8FF), fontSize = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
                                 Spacer(Modifier.height(9.dp))
-                                Text(channels.firstOrNull()?.name ?: "EĞLENCE\nBURADA BAŞLAR", color = Color.White, fontSize = 27.sp, lineHeight = 31.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(channels.firstOrNull()?.name ?: "EĞLENCE\nBURADA BAŞLAR", color = Color.White, fontSize = 30.sp, lineHeight = 35.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Spacer(Modifier.height(7.dp))
-                                Text(channels.firstOrNull()?.group ?: "Canlı yayınlar, filmler ve diziler tek ekranda.", color = Color(0xFFC5D0E8), fontSize = 12.sp, maxLines = 2)
+                                Text(channels.firstOrNull()?.group ?: "Canlı yayınlar, filmler ve diziler tek ekranda.", color = Color(0xFFC5D0E8), fontSize = 14.sp, maxLines = 2)
                                 Spacer(Modifier.height(15.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                                     Button(onClick = { channels.firstOrNull()?.let { playChannel(it) } }, enabled = channels.isNotEmpty(), colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 7.dp)) {
@@ -249,8 +249,8 @@ private fun IptvHome() {
                     item {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("İYİ SEYİRLER", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black)
-                                Text(status, color = Color(0xFF9AAAC8), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("İYİ SEYİRLER", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                                Text(status, color = Color(0xFF9AAAC8), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             if (channels.isNotEmpty()) TextButton(enabled = !loading && !checkingStreams, onClick = {
                                 scope.launch {
@@ -259,14 +259,14 @@ private fun IptvHome() {
                                     status = result.first.toString() + " / " + result.second + " yayın erişilebilir."
                                     checkingStreams = false
                                 }
-                            }) { if (checkingStreams) CircularProgressIndicator(Modifier.size(15.dp), color = Color(0xFF8065FF)) else Text("YAYIN TESTİ", color = Color(0xFFB5A3FF), fontSize = 9.sp, fontWeight = FontWeight.Bold) }
+                            }) { if (checkingStreams) CircularProgressIndicator(Modifier.size(15.dp), color = Color(0xFF8065FF)) else Text("YAYIN TESTİ", color = Color(0xFFB5A3FF), fontSize = 14.sp, fontWeight = FontWeight.Bold) }
                         }
                     }
                     if (liveItems.isNotEmpty()) item { PremiumRail("Canlı yayınlar", "ŞİMDİ İZLE", liveItems.take(20), playChannel) }
                     if (movieItems.isNotEmpty()) item { PremiumRail("Filmler", "SENİN İÇİN", movieItems.take(20), playChannel) }
                     if (seriesItems.isNotEmpty()) item {
                         Column {
-                            Text("Diziler", Modifier.padding(start = 22.dp, bottom = 10.dp), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text("Diziler", Modifier.padding(start = 22.dp, bottom = 10.dp), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                             LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 items(seriesItems.take(20), key = { "s_" + it.id }) { series ->
                                     PremiumPoster(series.name, series.category, "DİZİ", series.cover) {
@@ -284,17 +284,17 @@ private fun IptvHome() {
                     if (channels.isEmpty() && seriesItems.isEmpty()) item {
                         Column(Modifier.fillMaxWidth().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(Icons.Default.LiveTv, null, tint = Color(0xFF8065FF), modifier = Modifier.size(44.dp))
-                            Spacer(Modifier.height(10.dp)); Text("Kütüphanen henüz boş", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            Text("M3U bağlantını ekle veya Xtream hesabınla giriş yap.", color = Color(0xFF9AAAC8), fontSize = 12.sp)
+                            Spacer(Modifier.height(10.dp)); Text("Kütüphanen henüz boş", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text("M3U bağlantını ekle veya Xtream hesabınla giriş yap.", color = Color(0xFF9AAAC8), fontSize = 14.sp)
                             Spacer(Modifier.height(12.dp)); Button(onClick = { addDialog = true }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8065FF))) { Text("İLK LİSTENİ EKLE") }
                         }
                     }
                 } else {
-                    item { Text(when (selectedType) { "series" -> "DİZİ KÜTÜPHANESİ"; "favorites" -> "FAVORİLERİM"; "recent" -> "SON İZLENENLER"; else -> "İÇERİKLER" }, Modifier.padding(horizontal = 22.dp), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black) }
+                    item { Text(when (selectedType) { "series" -> "DİZİ KÜTÜPHANESİ"; "favorites" -> "FAVORİLERİM"; "recent" -> "SON İZLENENLER"; else -> "İÇERİKLER" }, Modifier.padding(horizontal = 22.dp), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black) }
                     if (selectedType == "guide") {
                         item {
                             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(if (epgPrograms.isEmpty()) "Program rehberi için XMLTV bağlantısı ekleyin." else epgPrograms.size.toString() + " program yüklendi", Modifier.weight(1f), color = Color.LightGray, fontSize = 11.sp)
+                                Text(if (epgPrograms.isEmpty()) "Program rehberi için XMLTV bağlantısı ekleyin." else epgPrograms.size.toString() + " program yüklendi", Modifier.weight(1f), color = Color.LightGray, fontSize = 14.sp)
                                 TextButton(onClick = { epgDialog = true }) { Text("EPG AYARLA", color = Color(0xFFB5A3FF)) }
                             }
                         }
@@ -309,9 +309,9 @@ private fun IptvHome() {
                             val next = matched.firstOrNull { it.startMillis >= now }
                             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).background(Color(0xFF1B1B22), RoundedCornerShape(12.dp)).padding(13.dp)) {
                                 Text(channel.name, color = Color.White, fontWeight = FontWeight.Bold)
-                                Text(current?.let { formatEpgTime(it.startMillis) + "  " + it.title } ?: "Şu anda program bilgisi yok", color = Color(0xFFE6BD71), fontSize = 12.sp)
-                                Text(next?.let { "Sıradaki  " + formatEpgTime(it.startMillis) + "  " + it.title } ?: "Sonraki program bilgisi yok", color = Color.LightGray, fontSize = 11.sp)
-                                if (current != null && current.description.isNotBlank()) Text(current.description, color = Color.Gray, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(current?.let { formatEpgTime(it.startMillis) + "  " + it.title } ?: "Şu anda program bilgisi yok", color = Color(0xFFE6BD71), fontSize = 14.sp)
+                                Text(next?.let { "Sıradaki  " + formatEpgTime(it.startMillis) + "  " + it.title } ?: "Sonraki program bilgisi yok", color = Color.LightGray, fontSize = 14.sp)
+                                if (current != null && current.description.isNotBlank()) Text(current.description, color = Color.Gray, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     } else if (selectedType == "series") items(visibleSeries, key = { "series_" + it.id }) { series ->
@@ -323,14 +323,14 @@ private fun IptvHome() {
                             }
                         }.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(52.dp).background(Color(0xFF51202B), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) { Text(series.name.take(1), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black) }
-                            Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Text(series.name, color = Color.White, fontWeight = FontWeight.Bold); Text(series.category, color = Color.Gray, fontSize = 11.sp) }
+                            Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Text(series.name, color = Color.White, fontWeight = FontWeight.Bold); Text(series.category, color = Color.Gray, fontSize = 14.sp) }
                             Icon(Icons.Default.PlayArrow, null, tint = Color(0xFF8065FF))
                         }
                     } else items(visibleChannels, key = { it.id }) { channel ->
                         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).background(Color(0xFF1B1B22), RoundedCornerShape(12.dp)).clickable { playChannel(channel) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(50.dp).background(Brush.linearGradient(listOf(Color(0xFF68232E), Color(0xFF25212A))), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) { Text(channel.name.take(1).uppercase(), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black) }
-                            Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Text(channel.name, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(channel.group, color = Color.Gray, fontSize = 11.sp) }
-                            Text(if (channel.mediaType == "movie") "FİLM" else "CANLI", color = Color(0xFFB5A3FF), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Text(channel.name, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(channel.group, color = Color.Gray, fontSize = 14.sp) }
+                            Text(if (channel.mediaType == "movie") "FİLM" else "CANLI", color = Color(0xFFB5A3FF), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             IconButton(onClick = {
                                 favoriteIds = if (channel.id in favoriteIds) favoriteIds - channel.id else favoriteIds + channel.id
                                 preferences.edit().putStringSet("favorites_$activeProfileId", favoriteIds).apply()
@@ -344,7 +344,7 @@ private fun IptvHome() {
             listOf("all" to "Keşfet", "live" to "Canlı", "movie" to "Filmler", "series" to "Diziler", "favorites" to "Favoriler", "recent" to "Geçmiş", "guide" to "Rehber").forEach { pair ->
                 Column(Modifier.weight(1f).clickable { selectedType = pair.first }.padding(3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(when (pair.first) { "live" -> Icons.Default.LiveTv; "movie" -> Icons.Default.Movie; "series" -> Icons.Default.VideoLibrary; "favorites" -> Icons.Default.Star; "recent" -> Icons.Default.History; "guide" -> Icons.Default.List; else -> Icons.Default.Home }, pair.second, tint = if (selectedType == pair.first) Color(0xFF8065FF) else Color(0xFF8798B8), modifier = Modifier.size(21.dp))
-                    Text(pair.second, color = if (selectedType == pair.first) Color.White else Color(0xFF8798B8), fontSize = 9.sp, maxLines = 1)
+                    Text(pair.second, color = if (selectedType == pair.first) Color.White else Color(0xFF8798B8), fontSize = 14.sp, maxLines = 1)
                 }
             }
         }
@@ -359,9 +359,9 @@ private fun IptvHome() {
                         Row(Modifier.fillMaxWidth().background(if (profile.id == activeProfileId) Color(0xFF30275A) else Color(0xFF172139), RoundedCornerShape(10.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(profile.name, color = Color.White, fontWeight = FontWeight.Bold)
-                                Text(if (profile.type == "xtream") "${profile.server} • ${profile.username}" else profile.url, color = Color.LightGray, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(if (profile.type == "xtream") "XTREAM HESABI" else "M3U LİSTESİ", color = Color(0xFFB5C2DF), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                if (profile.id == activeProfileId) Text("ŞU AN SEÇİLİ", color = Color(0xFF8065FF), fontSize = 9.sp, fontWeight = FontWeight.Black)
+                                Text(if (profile.type == "xtream") "${profile.server} • ${profile.username}" else profile.url, color = Color.LightGray, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(if (profile.type == "xtream") "XTREAM HESABI" else "M3U LİSTESİ", color = Color(0xFFB5C2DF), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                if (profile.id == activeProfileId) Text("ŞU AN SEÇİLİ", color = Color(0xFF8065FF), fontSize = 14.sp, fontWeight = FontWeight.Black)
                             }
                             TextButton(enabled = !loading, onClick = {
                                 activeProfileId = profile.id; preferences.edit().putString("active_profile_id", profile.id).apply()
@@ -438,8 +438,8 @@ private fun IptvHome() {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = epgUrl, onValueChange = { epgUrl = it }, label = { Text("XMLTV / EPG adresi") }, minLines = 2, maxLines = 3, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-                    Text("M3U içindeki tvg-id bilgileriyle eşleştirme yapılır; bulunamazsa kanal adı denenir.", color = Color.LightGray, fontSize = 11.sp)
-                    if (epgPrograms.isNotEmpty()) Text(epgPrograms.size.toString() + " program yüklü.", color = Color(0xFFE6BD71), fontSize = 11.sp)
+                    Text("M3U içindeki tvg-id bilgileriyle eşleştirme yapılır; bulunamazsa kanal adı denenir.", color = Color.LightGray, fontSize = 14.sp)
+                    if (epgPrograms.isNotEmpty()) Text(epgPrograms.size.toString() + " program yüklü.", color = Color(0xFFE6BD71), fontSize = 14.sp)
                 }
             },
             confirmButton = {
@@ -473,7 +473,7 @@ private fun IptvHome() {
                     OutlinedTextField(value = xtreamServer, onValueChange = { xtreamServer = it }, label = { Text("Sunucu adresi (http://...)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
                     OutlinedTextField(value = xtreamUsername, onValueChange = { xtreamUsername = it }, label = { Text("Kullanıcı adı") }, singleLine = true)
                     OutlinedTextField(value = xtreamPassword, onValueChange = { xtreamPassword = it }, label = { Text("Şifre") }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
-                    Text(status, color = Color.LightGray, fontSize = 12.sp)
+                    Text(status, color = Color.LightGray, fontSize = 14.sp)
                 }
             },
             confirmButton = {
@@ -510,8 +510,8 @@ private fun IptvHome() {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(value = profileName, onValueChange = { profileName = it }, label = { Text("Profil adı (isteğe bağlı)") }, singleLine = true)
                     OutlinedTextField(value = bulkUrls, onValueChange = { bulkUrls = it }, label = { Text("M3U bağlantıları") }, placeholder = { Text("Her satıra bir bağlantı yapıştırın…") }, minLines = 5, maxLines = 8)
-                    Text("Birden fazla M3U adresini alt alta yapıştırabilirsin. Her adres ayrı profil olarak eklenir ve tek tek denenir; çalışan listeler içe aktarılır.", color = Color.LightGray, fontSize = 11.sp)
-                    Text(status, color = Color.LightGray, fontSize = 12.sp)
+                    Text("Birden fazla M3U adresini alt alta yapıştırabilirsin. Her adres ayrı profil olarak eklenir ve tek tek denenir; çalışan listeler içe aktarılır.", color = Color.LightGray, fontSize = 14.sp)
+                    Text(status, color = Color.LightGray, fontSize = 14.sp)
                 }
             }, confirmButton = {
                 TextButton(enabled = !loading, onClick = {
@@ -583,8 +583,8 @@ private fun profilesToJson(profiles: List<PlaylistProfile>): String {
 private fun PremiumRail(title: String, eyebrow: String, channels: List<Channel>, onPlay: (Channel) -> Unit) {
     Column {
         Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            Text(eyebrow, color = Color(0xFFB9C7E4), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+            Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text(eyebrow, color = Color(0xFFB9C7E4), fontSize = 14.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         }
         LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(channels, key = { it.id }) { channel -> PremiumPoster(channel.name, channel.group, if (channel.mediaType == "movie") "FİLM" else "CANLI", channel.logo) { onPlay(channel) } }
@@ -594,26 +594,30 @@ private fun PremiumRail(title: String, eyebrow: String, channels: List<Channel>,
 
 @Composable
 private fun PremiumPoster(title: String, subtitle: String, tag: String, imageUrl: String? = null, onClick: () -> Unit) {
+    val screenWidth = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+    val tvLayout = screenWidth >= 600
+    val posterWidth = if (tvLayout) 176.dp else 148.dp
+    val posterHeight = if (tvLayout) 218.dp else 184.dp
     var focused by remember { mutableStateOf(false) }
     Column(
-        Modifier.width(132.dp).onFocusChanged { focused = it.isFocused }.focusable()
+        Modifier.width(posterWidth).onFocusChanged { focused = it.isFocused }.focusable()
             .border(if (focused) 2.dp else 1.dp, if (focused) Color(0xFF8065FF) else Color(0xFF344363), RoundedCornerShape(12.dp))
             .background(Color(0xFF172139), RoundedCornerShape(12.dp)).clickable(onClick = onClick)
     ) {
-        Box(Modifier.fillMaxWidth().height(164.dp).background(Brush.linearGradient(listOf(Color(0xFF45347D), Color(0xFF24365A), Color(0xFF111B30))), RoundedCornerShape(topStart = 11.dp, topEnd = 11.dp))) {
+        Box(Modifier.fillMaxWidth().height(posterHeight).background(Brush.linearGradient(listOf(Color(0xFF45347D), Color(0xFF24365A), Color(0xFF111B30))), RoundedCornerShape(topStart = 11.dp, topEnd = 11.dp))) {
             if (!imageUrl.isNullOrBlank()) {
                 AsyncImage(model = imageUrl, contentDescription = title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             } else {
-                Text(title.take(1).uppercase(), Modifier.align(Alignment.Center), color = Color(0x55FFFFFF), fontSize = 76.sp, fontWeight = FontWeight.Black)
+                Text(title.take(1).uppercase(), Modifier.align(Alignment.Center), color = Color(0x55FFFFFF), fontSize = if (tvLayout) 92.sp else 82.sp, fontWeight = FontWeight.Black)
             }
             Surface(Modifier.align(Alignment.TopStart).padding(8.dp), color = Color(0xFF8065FF), shape = RoundedCornerShape(4.dp)) {
-                Text(tag, Modifier.padding(horizontal = 7.dp, vertical = 4.dp), color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                Text(tag, Modifier.padding(horizontal = 7.dp, vertical = 4.dp), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Black)
             }
             Icon(Icons.Default.PlayArrow, null, Modifier.align(Alignment.BottomEnd).padding(8.dp).size(26.dp), tint = Color.White)
         }
         Column(Modifier.padding(horizontal = 10.dp, vertical = 9.dp)) {
-            Text(title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, color = Color(0xFF9AAAC8), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, color = Color.White, fontSize = if (tvLayout) 16.sp else 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, color = Color(0xFF9AAAC8), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
