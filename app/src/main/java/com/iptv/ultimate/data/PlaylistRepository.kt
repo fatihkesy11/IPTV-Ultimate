@@ -1,12 +1,45 @@
 package com.iptv.ultimate.data
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
 class PlaylistRepository {
+    suspend fun checkStreams(channels: List<Channel>): Pair<Int, Int> = withContext(Dispatchers.IO) {
+        val semaphore = Semaphore(8)
+        val results = coroutineScope {
+            channels.map { channel ->
+                async {
+                    semaphore.withPermit { isStreamReachable(channel.url) }
+                }
+            }.awaitAll()
+        }
+        results.count { it } to results.size
+    }
+
+    private fun isStreamReachable(address: String): Boolean {
+        val connection = runCatching { URL(address).openConnection() as HttpURLConnection }.getOrNull() ?: return false
+        return try {
+            connection.connectTimeout = 6000
+            connection.readTimeout = 6000
+            connection.requestMethod = "GET"
+            connection.setRequestProperty("Range", "bytes=0-0")
+            connection.setRequestProperty("User-Agent", "IPTV-Ultimate/1.0")
+            connection.responseCode in 200..399
+        } catch (_: Exception) {
+            false
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     suspend fun load(url: String): List<Channel> = withContext(Dispatchers.IO) {
         require(url.startsWith("https://") || url.startsWith("http://")) {
             "Geçerli bir M3U bağlantısı girin."
