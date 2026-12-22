@@ -300,7 +300,8 @@ private fun IptvHome() {
                         Row(Modifier.fillMaxWidth().background(if (profile.id == activeProfileId) Color(0xFF342027) else Color(0xFF202027), RoundedCornerShape(10.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(profile.name, color = Color.White, fontWeight = FontWeight.Bold)
-                                Text(profile.url, color = Color.LightGray, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(if (profile.type == "xtream") "${profile.server} • ${profile.username}" else profile.url, color = Color.LightGray, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(if (profile.type == "xtream") "XTREAM HESABI" else "M3U LİSTESİ", color = Color(0xFFB9A9AE), fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                 if (profile.id == activeProfileId) Text("ŞU AN SEÇİLİ", color = Color(0xFFE50914), fontSize = 9.sp, fontWeight = FontWeight.Black)
                             }
                             TextButton(enabled = !loading, onClick = {
