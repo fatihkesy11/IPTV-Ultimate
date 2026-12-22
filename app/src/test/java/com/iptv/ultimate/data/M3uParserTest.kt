@@ -36,13 +36,15 @@ class M3uParserTest {
 
     @Test
     fun supportsBomExtgrpAndTvgNameFallback() {
-        val input = "\uFEFF#EXTM3U
-#EXTINF:-1 tvg-name="Alternatif Kanal" tvg-id="alt.channel"
-#EXTGRP:Belgesel
-https://example.com/one.ts
-#EXTINF:-1,İkinci Kanal
-https://example.com/two.ts
-"""
+        val input = "\uFEFF" + """
+            #EXTM3U
+            #EXTINF:-1 tvg-name="Alternatif Kanal" tvg-id="alt.channel"
+            #EXTGRP:Belgesel
+            https://example.com/one.ts
+            #EXTINF:-1,İkinci Kanal
+            https://example.com/two.ts
+        """.trimIndent()
+
         val channels = M3uParser.parse(input)
 
         assertEquals(2, channels.size)
