@@ -7,11 +7,15 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -21,13 +25,19 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -112,123 +122,155 @@ private fun IptvHome() {
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Background).padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Default.LiveTv, null, tint = Violet, modifier = Modifier.size(34.dp))
-            Spacer(Modifier.width(10.dp))
+    val playChannel: (Channel) -> Unit = { channel ->
+        selected = channel
+        player.setMediaItem(MediaItem.fromUri(Uri.parse(channel.url)))
+        player.prepare()
+        player.play()
+    }
+    val liveItems = channels.filter { it.mediaType == "live" }
+    val movieItems = channels.filter { it.mediaType == "movie" }
+    val visibleChannels = channels.filter { (selectedType == "all" || it.mediaType == selectedType) && (it.name.contains(search, true) || it.group.contains(search, true)) }
+    val visibleSeries = seriesItems.filter { it.name.contains(search, true) || it.category.contains(search, true) }
+
+    Column(Modifier.fillMaxSize().background(Color(0xFF09090D))) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("IPTV ULTIMATE", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black)
-                Text("Tüm yayınların tek yerde", color = Color.LightGray, fontSize = 12.sp)
+                Row {
+                    Text("IPTV", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                    Text(" ULTIMATE", color = Color(0xFFE50914), fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                }
+                Text("SINIRSIZ EĞLENCE DÜNYASI", color = Color(0xFF92929B), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             }
-            FilledTonalIconButton(onClick = { addDialog = true }) { Icon(Icons.Default.Add, "M3U listesi ekle") }
+            IconButton(onClick = { search = if (search.isBlank()) " " else "" }) { Icon(Icons.Default.Search, "Ara", tint = Color.White) }
             IconButton(onClick = {
                 savedPlaylistUrls = preferences.getStringSet("playlists", emptySet()).orEmpty().toList().sorted()
                 manageDialog = true
             }) { Icon(Icons.Default.List, "Listeleri yönet", tint = Color.White) }
-            TextButton(onClick = { xtreamDialog = true }) { Text("XTREAM") }
+            FilledTonalButton(onClick = { addDialog = true }, colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color(0xFF292027), contentColor = Color.White)) {
+                Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("Ekle", fontSize = 12.sp)
+            }
         }
-        Spacer(Modifier.height(16.dp))
-        if (selected != null) {
-            Text(selected!!.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            Spacer(Modifier.height(8.dp))
-            AndroidView(
-                factory = { viewContext -> PlayerView(viewContext).apply { this.player = player } },
-                update = { it.player = player },
-                modifier = Modifier.fillMaxWidth().height(220.dp)
+        if (search.isNotBlank() || channels.isNotEmpty() || seriesItems.isNotEmpty()) {
+            OutlinedTextField(
+                value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                singleLine = true, placeholder = { Text("Film, kanal veya kategori ara…") }, leadingIcon = { Icon(Icons.Default.Search, null) },
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Color(0xFFE50914), unfocusedBorderColor = Color(0xFF33333B), focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedContainerColor = Color(0xFF19191F), unfocusedContainerColor = Color(0xFF19191F))
             )
+        }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("all" to "Keşfet", "live" to "Canlı TV", "movie" to "Filmler", "series" to "Diziler").forEach { pair ->
+                Surface(onClick = { selectedType = pair.first }, color = if (selectedType == pair.first) Color(0xFFE50914) else Color(0xFF202027), shape = RoundedCornerShape(24.dp)) {
+                    Text(pair.second, Modifier.padding(horizontal = 18.dp, vertical = 9.dp), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Surface(onClick = { xtreamDialog = true }, color = Color(0xFF28242A), shape = RoundedCornerShape(24.dp)) {
+                Text("XTREAM GİRİŞ", Modifier.padding(horizontal = 14.dp, vertical = 9.dp), color = Color(0xFFE6BD71), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        if (selected != null) {
+            Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(selected!!.name, Modifier.weight(1f), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    TextButton(onClick = { player.stop(); selected = null }) { Text("KAPAT", color = Color(0xFFE50914)) }
+                }
+                AndroidView(factory = { c -> PlayerView(c).apply { this.player = player } }, update = { it.player = player }, modifier = Modifier.fillMaxWidth().weight(1f))
+            }
         } else {
-            Box(Modifier.fillMaxWidth().height(132.dp).background(SurfaceDark, RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Default.LiveTv, null, tint = Violet, modifier = Modifier.size(38.dp))
-                    Text("Keyifli seyirler", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                    Text(status, color = Color.LightGray, fontSize = 12.sp)
-                }
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        OutlinedTextField(
-            value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(),
-            singleLine = true, placeholder = { Text("Kanal veya kategori ara") },
-            leadingIcon = { Icon(Icons.Default.Search, null) }
-        )
-        Spacer(Modifier.height(10.dp))
-        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = selectedType == "all", onClick = { selectedType = "all" }, label = { Text("Tümü") })
-            FilterChip(selected = selectedType == "live", onClick = { selectedType = "live" }, label = { Text("Canlı TV") })
-            FilterChip(selected = selectedType == "movie", onClick = { selectedType = "movie" }, label = { Text("Filmler") })
-            FilterChip(selected = selectedType == "series", onClick = { selectedType = "series" }, label = { Text("Diziler") })
-        }
-        if (channels.isNotEmpty()) {
-            TextButton(
-                enabled = !loading && !checkingStreams,
-                onClick = {
-                    scope.launch {
-                        checkingStreams = true
-                        status = "Yayın bağlantıları kontrol ediliyor…"
-                        val (available, total) = repository.checkStreams(channels.take(300))
-                        status = "$available / $total yayın erişilebilir. İlk 300 yayın kontrol edildi."
-                        checkingStreams = false
-                    }
-                }
-            ) {
-                if (checkingStreams) CircularProgressIndicator(Modifier.size(16.dp))
-                else Text("YAYINLARI TEST ET")
-            }
-        }
-        val visibleChannels = channels.filter {
-            (selectedType == "all" || it.mediaType == selectedType) &&
-                (it.name.contains(search, true) || it.group.contains(search, true))
-        }
-        val visibleSeries = seriesItems.filter {
-            it.name.contains(search, true) || it.category.contains(search, true)
-        }
-        val contentCount = if (selectedType == "series") visibleSeries.size else visibleChannels.size
-        Text("İÇERİK  •  $contentCount", color = Color.LightGray, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.weight(1f)) {
-            if (selectedType == "series") {
-                items(visibleSeries, key = { "series_${it.id}" }) { series ->
-                    Row(
-                        Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(12.dp))
-                            .clickable {
-                                selectedSeries = series
-                                loadingSeries = true
-                                seriesEpisodes = emptyList()
-                                scope.launch {
-                                    runCatching { withContext(Dispatchers.IO) { xtreamRepository.loadSeriesEpisodes(series) } }
-                                        .onSuccess { seriesEpisodes = it }
-                                        .onFailure { status = it.message ?: "Dizi bölümleri yüklenemedi." }
-                                    loadingSeries = false
+            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                if (selectedType == "all" && search.isBlank()) {
+                    item {
+                        Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp).height(238.dp).background(Brush.linearGradient(listOf(Color(0xFF651923), Color(0xFF2A1821), Color(0xFF111116))), RoundedCornerShape(22.dp))) {
+                            Column(Modifier.align(Alignment.CenterStart).padding(start = 23.dp, end = 92.dp)) {
+                                Text("IPTV ULTIMATE ORIGINAL", color = Color(0xFFFF777D), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                                Spacer(Modifier.height(9.dp))
+                                Text(channels.firstOrNull()?.name ?: "EĞLENCE\nBURADA BAŞLAR", color = Color.White, fontSize = 27.sp, lineHeight = 31.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Spacer(Modifier.height(7.dp))
+                                Text(channels.firstOrNull()?.group ?: "Canlı yayınlar, filmler ve diziler tek ekranda.", color = Color(0xFFD5C8CA), fontSize = 12.sp, maxLines = 2)
+                                Spacer(Modifier.height(15.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    Button(onClick = { channels.firstOrNull()?.let { playChannel(it) } }, enabled = channels.isNotEmpty(), colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 7.dp)) {
+                                        Icon(Icons.Default.PlayArrow, null); Text("Şimdi izle", fontWeight = FontWeight.Bold)
+                                    }
+                                    OutlinedButton(onClick = { addDialog = true }, contentPadding = PaddingValues(horizontal = 13.dp, vertical = 7.dp)) { Text("Liste ekle", color = Color.White) }
                                 }
-                            }.padding(13.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Default.LiveTv, null, tint = Violet)
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(series.name, color = Color.White, fontWeight = FontWeight.SemiBold)
-                            Text(series.category, color = Color.LightGray, fontSize = 11.sp)
+                            }
+                            Text("U", Modifier.align(Alignment.CenterEnd).padding(end = 22.dp), color = Color(0x30FFFFFF), fontSize = 108.sp, fontWeight = FontWeight.Black)
+                            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Brush.horizontalGradient(listOf(Color(0xFFE50914), Color.Transparent))))
                         }
-                        Text("DİZİ", color = Violet, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                    item {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("İYİ SEYİRLER", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black)
+                                Text(status, color = Color(0xFF92929B), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            if (channels.isNotEmpty()) TextButton(enabled = !loading && !checkingStreams, onClick = {
+                                scope.launch {
+                                    checkingStreams = true; status = "Yayınlar kontrol ediliyor…"
+                                    val result = repository.checkStreams(channels.take(300))
+                                    status = result.first.toString() + " / " + result.second + " yayın erişilebilir."
+                                    checkingStreams = false
+                                }
+                            }) { if (checkingStreams) CircularProgressIndicator(Modifier.size(15.dp), color = Color(0xFFE50914)) else Text("YAYIN TESTİ", color = Color(0xFFE66A70), fontSize = 9.sp, fontWeight = FontWeight.Bold) }
+                        }
+                    }
+                    if (liveItems.isNotEmpty()) item { PremiumRail("Canlı yayınlar", "ŞİMDİ İZLE", liveItems.take(20), playChannel) }
+                    if (movieItems.isNotEmpty()) item { PremiumRail("Filmler", "SENİN İÇİN", movieItems.take(20), playChannel) }
+                    if (seriesItems.isNotEmpty()) item {
+                        Column {
+                            Text("Diziler", Modifier.padding(start = 22.dp, bottom = 10.dp), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                items(seriesItems.take(20), key = { "s_" + it.id }) { series ->
+                                    PremiumPoster(series.name, series.category, "DİZİ") {
+                                        selectedSeries = series; loadingSeries = true; seriesEpisodes = emptyList()
+                                        scope.launch {
+                                            runCatching { withContext(Dispatchers.IO) { xtreamRepository.loadSeriesEpisodes(series) } }
+                                                .onSuccess { seriesEpisodes = it }.onFailure { status = it.message ?: "Bölümler yüklenemedi." }
+                                            loadingSeries = false
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (channels.isEmpty() && seriesItems.isEmpty()) item {
+                        Column(Modifier.fillMaxWidth().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(Icons.Default.LiveTv, null, tint = Color(0xFFE50914), modifier = Modifier.size(44.dp))
+                            Spacer(Modifier.height(10.dp)); Text("Kütüphanen henüz boş", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text("M3U bağlantını ekle veya Xtream hesabınla giriş yap.", color = Color(0xFF9999A3), fontSize = 12.sp)
+                            Spacer(Modifier.height(12.dp)); Button(onClick = { addDialog = true }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE50914))) { Text("İLK LİSTENİ EKLE") }
+                        }
+                    }
+                } else {
+                    item { Text(if (selectedType == "series") "DİZİ KÜTÜPHANESİ" else "İÇERİKLER", Modifier.padding(horizontal = 22.dp), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black) }
+                    if (selectedType == "series") items(visibleSeries, key = { "series_" + it.id }) { series ->
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).background(Color(0xFF1B1B22), RoundedCornerShape(12.dp)).clickable {
+                            selectedSeries = series; loadingSeries = true
+                            scope.launch {
+                                runCatching { withContext(Dispatchers.IO) { xtreamRepository.loadSeriesEpisodes(series) } }.onSuccess { seriesEpisodes = it }
+                                loadingSeries = false
+                            }
+                        }.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(52.dp).background(Color(0xFF51202B), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) { Text(series.name.take(1), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black) }
+                            Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Text(series.name, color = Color.White, fontWeight = FontWeight.Bold); Text(series.category, color = Color.Gray, fontSize = 11.sp) }
+                            Icon(Icons.Default.PlayArrow, null, tint = Color(0xFFE50914))
+                        }
+                    } else items(visibleChannels, key = { it.id }) { channel ->
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).background(Color(0xFF1B1B22), RoundedCornerShape(12.dp)).clickable { playChannel(channel) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(50.dp).background(Brush.linearGradient(listOf(Color(0xFF68232E), Color(0xFF25212A))), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) { Text(channel.name.take(1).uppercase(), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black) }
+                            Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Text(channel.name, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(channel.group, color = Color.Gray, fontSize = 11.sp) }
+                            Text(if (channel.mediaType == "movie") "FİLM" else "CANLI", color = Color(0xFFE66A70), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
-            } else items(visibleChannels, key = { it.id }) { channel ->
-                Row(
-                    Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(12.dp))
-                        .clickable {
-                            selected = channel
-                            player.setMediaItem(MediaItem.fromUri(Uri.parse(channel.url)))
-                            player.prepare()
-                            player.play()
-                        }.padding(13.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Default.LiveTv, null, tint = Violet)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(channel.name, color = Color.White, fontWeight = FontWeight.SemiBold)
-                        Text(channel.group, color = Color.LightGray, fontSize = 11.sp)
-                    }
-                    Text(if (channel.mediaType == "movie") "FİLM" else "CANLI", color = Violet, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Row(Modifier.fillMaxWidth().background(Color(0xFF111116)).padding(vertical = 9.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+            listOf("all" to "Keşfet", "live" to "Canlı", "movie" to "Filmler", "series" to "Diziler").forEach { pair ->
+                Column(Modifier.weight(1f).clickable { selectedType = pair.first }.padding(3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(when (pair.first) { "live" -> Icons.Default.LiveTv; "movie" -> Icons.Default.Movie; "series" -> Icons.Default.VideoLibrary; else -> Icons.Default.Home }, pair.second, tint = if (selectedType == pair.first) Color(0xFFE50914) else Color(0xFF85858F), modifier = Modifier.size(21.dp))
+                    Text(pair.second, color = if (selectedType == pair.first) Color.White else Color(0xFF85858F), fontSize = 10.sp)
                 }
             }
         }
@@ -404,5 +446,41 @@ private fun IptvHome() {
             },
             dismissButton = { TextButton(enabled = !loading, onClick = { addDialog = false }) { Text("İPTAL") } }
         )
+    }
+}
+
+
+@Composable
+private fun PremiumRail(title: String, eyebrow: String, channels: List<Channel>, onPlay: (Channel) -> Unit) {
+    Column {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text(eyebrow, color = Color(0xFFB5A1A3), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        }
+        LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(channels, key = { it.id }) { channel -> PremiumPoster(channel.name, channel.group, if (channel.mediaType == "movie") "FİLM" else "CANLI") { onPlay(channel) } }
+        }
+    }
+}
+
+@Composable
+private fun PremiumPoster(title: String, subtitle: String, tag: String, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Column(
+        Modifier.width(132.dp).onFocusChanged { focused = it.isFocused }.focusable()
+            .border(if (focused) 2.dp else 1.dp, if (focused) Color(0xFFE50914) else Color(0xFF303039), RoundedCornerShape(12.dp))
+            .background(Color(0xFF1A1A22), RoundedCornerShape(12.dp)).clickable(onClick = onClick)
+    ) {
+        Box(Modifier.fillMaxWidth().height(164.dp).background(Brush.linearGradient(listOf(Color(0xFF70232D), Color(0xFF32212C), Color(0xFF171820))), RoundedCornerShape(topStart = 11.dp, topEnd = 11.dp))) {
+            Text(title.take(1).uppercase(), Modifier.align(Alignment.Center), color = Color(0x55FFFFFF), fontSize = 76.sp, fontWeight = FontWeight.Black)
+            Surface(Modifier.align(Alignment.TopStart).padding(8.dp), color = Color(0xFFE50914), shape = RoundedCornerShape(4.dp)) {
+                Text(tag, Modifier.padding(horizontal = 7.dp, vertical = 4.dp), color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black)
+            }
+            Icon(Icons.Default.PlayArrow, null, Modifier.align(Alignment.BottomEnd).padding(8.dp).size(26.dp), tint = Color.White)
+        }
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 9.dp)) {
+            Text(title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, color = Color(0xFF9999A3), fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
