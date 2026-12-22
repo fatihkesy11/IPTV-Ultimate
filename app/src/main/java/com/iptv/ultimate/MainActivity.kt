@@ -97,6 +97,7 @@ private fun IptvHome() {
     var search by remember { mutableStateOf("") }
     var showSearch by remember { mutableStateOf(false) }
     var selectedType by remember { mutableStateOf("all") }
+    var selectedLiveGroup by remember { mutableStateOf("Tümü") }
     var status by remember { mutableStateOf("M3U bağlantınızı ekleyerek başlayın.") }
     var loading by remember { mutableStateOf(false) }
     var checkingStreams by remember { mutableStateOf(false) }
@@ -305,6 +306,24 @@ private fun IptvHome() {
                     }
                     if (channels.isEmpty() && seriesItems.isEmpty()) item {
                         Text("İçeriklerin görünmesi için bir M3U listesi ekle veya Xtream hesabınla giriş yap.", Modifier.padding(horizontal = 22.dp), color = Color(0xFF9AAAC8), fontSize = 13.sp)
+                    }
+                } else if (selectedType == "live") {
+                    item {
+                        LiveTvBrowser(
+                            channels = liveItems.filter { selectedLiveGroup == "Tümü" || it.group.ifBlank { "Diğer" } == selectedLiveGroup }
+                                .filter { it.name.contains(search, true) || it.group.contains(search, true) },
+                            groups = listOf("Tümü") + liveItems.map { it.group.ifBlank { "Diğer" } }.distinct().sorted(),
+                            selectedGroup = selectedLiveGroup,
+                            favoriteIds = favoriteIds,
+                            epgPrograms = epgPrograms,
+                            onGroupSelected = { selectedLiveGroup = it },
+                            onPlay = playChannel,
+                            onFavorite = { channel ->
+                                val updated = if (channel.id in favoriteIds) favoriteIds - channel.id else favoriteIds + channel.id
+                                favoriteIds = updated
+                                if (activeProfileId.isNotBlank()) preferences.edit().putStringSet("favorites_$activeProfileId", updated).apply()
+                            }
+                        )
                     }
                 }else {
                     item { Text(when (selectedType) { "series" -> "DİZİ KÜTÜPHANESİ"; "favorites" -> "FAVORİLERİM"; "recent" -> "SON İZLENENLER"; else -> "İÇERİKLER" }, Modifier.padding(horizontal = 22.dp), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black) }
@@ -596,6 +615,108 @@ private fun profilesToJson(profiles: List<PlaylistProfile>): String {
     return array.toString()
 }
 
+
+
+@Composable
+private fun LiveTvBrowser(
+    channels: List<Channel>,
+    groups: List<String>,
+    selectedGroup: String,
+    favoriteIds: Set<String>,
+    epgPrograms: List<EpgProgram>,
+    onGroupSelected: (String) -> Unit,
+    onPlay: (Channel) -> Unit,
+    onFavorite: (Channel) -> Unit
+) {
+    val screenWidth = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+    val tvLayout = screenWidth >= 600
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("CANLI TV", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black)
+                Text("${channels.size} kanal • ${groups.size - 1} kategori", color = Color(0xFF9AAAC8), fontSize = 12.sp)
+            }
+            Text("KATEGORİLER", color = Color(0xFFB9A8FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
+        if (tvLayout) {
+            Row(Modifier.fillMaxWidth().height(620.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                LazyColumn(
+                    Modifier.width(210.dp).fillMaxHeight().background(Color(0xFF111A2D), RoundedCornerShape(14.dp)).padding(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    items(groups, key = { it }) { group ->
+                        val active = group == selectedGroup
+                        TextButton(
+                            onClick = { onGroupSelected(group) },
+                            modifier = Modifier.fillMaxWidth().background(if (active) Color(0xFF493B85) else Color.Transparent, RoundedCornerShape(9.dp))
+                        ) {
+                            Text(group, Modifier.fillMaxWidth(), color = if (active) Color.White else Color(0xFFB7C3DC), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    items(channels, key = { it.id }) { channel ->
+                        LiveChannelRow(channel, channel.id in favoriteIds, epgPrograms, onPlay, onFavorite)
+                    }
+                }
+            }
+        } else {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                items(groups, key = { it }) { group ->
+                    FilterChip(
+                        selected = group == selectedGroup,
+                        onClick = { onGroupSelected(group) },
+                        label = { Text(group, maxLines = 1) },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Violet, selectedLabelColor = Color.White, labelColor = Color.LightGray)
+                    )
+                }
+            }
+            LazyColumn(Modifier.fillMaxWidth().height(620.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                items(channels, key = { it.id }) { channel ->
+                    LiveChannelRow(channel, channel.id in favoriteIds, epgPrograms, onPlay, onFavorite)
+                }
+            }
+        }
+        if (channels.isEmpty()) Text("Bu kategoride kanal bulunamadı.", color = Color(0xFF9AAAC8), modifier = Modifier.padding(12.dp))
+    }
+}
+
+@Composable
+private fun LiveChannelRow(
+    channel: Channel,
+    favorite: Boolean,
+    epgPrograms: List<EpgProgram>,
+    onPlay: (Channel) -> Unit,
+    onFavorite: (Channel) -> Unit
+) {
+    val now = System.currentTimeMillis()
+    val matched = epgPrograms.firstOrNull {
+        (channel.tvgId?.equals(it.channelId, true) == true || normalizeEpgName(channel.name) == normalizeEpgName(it.channelName)) &&
+            now >= it.startMillis && now < it.stopMillis
+    }
+    var focused by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.focusable()
+            .border(if (focused) 2.dp else 1.dp, if (focused) Violet else Color(0xFF293957), RoundedCornerShape(12.dp))
+            .background(Color(0xFF141F36), RoundedCornerShape(12.dp))
+            .clickable { onPlay(channel) }.padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(48.dp).background(Color(0xFF202D4C), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
+            if (!channel.logo.isNullOrBlank()) AsyncImage(model = channel.logo, contentDescription = channel.name, modifier = Modifier.fillMaxSize().padding(4.dp), contentScale = ContentScale.Fit)
+            else Text(channel.name.take(1).uppercase(), color = Color.White, fontWeight = FontWeight.Black, fontSize = 20.sp)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(channel.name, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(matched?.let { "${formatEpgTime(it.startMillis)}  ${it.title}" } ?: channel.group.ifBlank { "Canlı yayın" }, color = Color(0xFF9AAAC8), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        IconButton(onClick = { onFavorite(channel) }) {
+            Icon(Icons.Default.Star, contentDescription = "Favori", tint = if (favorite) Color(0xFFFFD166) else Color(0xFF71809D))
+        }
+        Icon(Icons.Default.PlayArrow, contentDescription = "Oynat", tint = Violet, modifier = Modifier.size(25.dp))
+    }
+}
 
 @Composable
 private fun HomeSectionCard(title: String, subtitle: String, count: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit) {
