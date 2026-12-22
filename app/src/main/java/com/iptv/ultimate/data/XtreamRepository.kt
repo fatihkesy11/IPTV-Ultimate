@@ -80,14 +80,14 @@ class XtreamRepository {
                 mediaType = "movie"
             )
         }
-        val seriesCategoriesJson = getArray("$baseUrl/player_api.php?$query&action=get_series_categories")
+        val seriesCategoriesJson = runCatching { getArray("$baseUrl/player_api.php?$query&action=get_series_categories") }.getOrElse { JSONArray() }
         val seriesCategories = mutableMapOf<String, String>()
         for (i in 0 until seriesCategoriesJson.length()) {
             val item = seriesCategoriesJson.optJSONObject(i) ?: continue
             val id = item.optString("category_id")
             if (id.isNotBlank()) seriesCategories[id] = item.optString("category_name", "Diziler")
         }
-        val seriesJson = getArray("$baseUrl/player_api.php?$query&action=get_series")
+        val seriesJson = runCatching { getArray("$baseUrl/player_api.php?$query&action=get_series") }.getOrElse { JSONArray() }
         val series = mutableListOf<SeriesItem>()
         for (i in 0 until seriesJson.length()) {
             val item = seriesJson.optJSONObject(i) ?: continue
