@@ -300,7 +300,7 @@ private fun IptvHome() {
                         items(liveItems, key = { "guide_" + it.id }) { channel ->
                             val matched = epgPrograms.filter { program ->
                                 channel.tvgId?.equals(program.channelId, true) == true ||
-                                    (channel.tvgId.isNullOrBlank() && normalizeEpgName(channel.name) == normalizeEpgName(program.channelId))
+                                    (channel.tvgId.isNullOrBlank() && (normalizeEpgName(channel.name) == normalizeEpgName(program.channelName) || normalizeEpgName(channel.name) == normalizeEpgName(program.channelId)))
                             }
                             val now = System.currentTimeMillis()
                             val current = matched.firstOrNull { now >= it.startMillis && now < it.stopMillis }
