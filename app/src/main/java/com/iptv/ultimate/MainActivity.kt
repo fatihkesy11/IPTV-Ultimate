@@ -56,6 +56,7 @@ import kotlinx.coroutines.withContext
 private val Background = Color(0xFF090B12)
 private val SurfaceDark = Color(0xFF171B29)
 private val Violet = Color(0xFF8065FF)
+private data class PlaylistProfile(val id: String, val name: String, val url: String)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -90,7 +91,9 @@ private fun IptvHome() {
     var checkingStreams by remember { mutableStateOf(false) }
     var addDialog by remember { mutableStateOf(false) }
     var manageDialog by remember { mutableStateOf(false) }
-    var savedPlaylistUrls by remember { mutableStateOf(emptyList<String>()) }
+    var profileName by remember { mutableStateOf("") }
+    var profiles by remember { mutableStateOf(emptyList<PlaylistProfile>()) }
+    var activeProfileId by remember { mutableStateOf("") }
     var xtreamDialog by remember { mutableStateOf(false) }
     var xtreamServer by remember { mutableStateOf("") }
     var xtreamUsername by remember { mutableStateOf("") }
@@ -105,19 +108,22 @@ private fun IptvHome() {
     }
 
     LaunchedEffect(Unit) {
-        val savedPlaylists = preferences.getStringSet("playlists", emptySet()).orEmpty().toList()
-        if (savedPlaylists.isNotEmpty()) {
-            loading = true
-            status = "Kayıtlı listeler yükleniyor…"
-            val restored = mutableListOf<Channel>()
-            savedPlaylists.forEach { savedUrl ->
-                runCatching { repository.load(savedUrl) }
-                    .onSuccess { restored.addAll(it) }
-                    .onFailure { status = it.message ?: "Bir kayıtlı liste yüklenemedi." }
-            }
-            channels = restored.distinctBy { it.url }
-            if (channels.isNotEmpty()) status = "${channels.size} kanal hazır."
-            else if (status == "Kayıtlı listeler yükleniyor…") status = "Kayıtlı liste bulunamadı."
+        val json = preferences.getString("playlist_profiles", null)
+        val loaded = mutableListOf<PlaylistProfile>()
+        if (!json.isNullOrBlank()) runCatching {
+            val array = org.json.JSONArray(json)
+            for (i in 0 until array.length()) { val item = array.getJSONObject(i); loaded += PlaylistProfile(item.getString("id"), item.getString("name"), item.getString("url")) }
+        }
+        if (loaded.isEmpty()) {
+            preferences.getStringSet("playlists", emptySet()).orEmpty().sorted().forEachIndexed { index, oldUrl -> loaded += PlaylistProfile("legacy_$index", "Liste ${index + 1}", oldUrl) }
+            if (loaded.isNotEmpty()) preferences.edit().putString("playlist_profiles", profilesToJson(loaded)).apply()
+        }
+        profiles = loaded
+        val savedActive = preferences.getString("active_profile_id", "").orEmpty()
+        activeProfileId = loaded.firstOrNull { it.id == savedActive }?.id ?: loaded.firstOrNull()?.id.orEmpty()
+        loaded.firstOrNull { it.id == activeProfileId }?.let { active ->
+            loading = true; status = "${active.name} yükleniyor…"
+            runCatching { repository.load(active.url) }.onSuccess { channels = it; status = "${active.name}: ${it.size} içerik yüklendi." }.onFailure { status = it.message ?: "Profil yüklenemedi." }
             loading = false
         }
     }
@@ -144,7 +150,7 @@ private fun IptvHome() {
             }
             IconButton(onClick = { search = if (search.isBlank()) " " else "" }) { Icon(Icons.Default.Search, "Ara", tint = Color.White) }
             IconButton(onClick = {
-                savedPlaylistUrls = preferences.getStringSet("playlists", emptySet()).orEmpty().toList().sorted()
+                profiles = profiles.toList()
                 manageDialog = true
             }) { Icon(Icons.Default.List, "Listeleri yönet", tint = Color.White) }
             FilledTonalButton(onClick = { addDialog = true }, colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color(0xFF292027), contentColor = Color.White)) {
@@ -277,56 +283,43 @@ private fun IptvHome() {
     }
 
     if (manageDialog) {
-        AlertDialog(
-            onDismissRequest = { if (!loading) manageDialog = false },
-            title = { Text("Kayıtlı M3U listeleri") },
+        AlertDialog(onDismissRequest = { if (!loading) manageDialog = false }, title = { Text("Listelerim ve profillerim") },
             text = {
-                if (savedPlaylistUrls.isEmpty()) {
-                    Text("Henüz kayıtlı M3U listesi yok.")
-                } else {
-                    LazyColumn(Modifier.heightIn(max = 360.dp)) {
-                        items(savedPlaylistUrls, key = { it }) { playlistUrl ->
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    playlistUrl,
-                                    color = Color.White,
-                                    maxLines = 2,
-                                    modifier = Modifier.weight(1f),
-                                    fontSize = 12.sp
-                                )
-                                IconButton(
-                                    enabled = !loading,
-                                    onClick = {
-                                        val remaining = savedPlaylistUrls.filterNot { it == playlistUrl }
-                                        savedPlaylistUrls = remaining
-                                        preferences.edit().putStringSet("playlists", remaining.toSet()).apply()
-                                        scope.launch {
-                                            loading = true
-                                            val restored = mutableListOf<Channel>()
-                                            remaining.forEach { savedUrl ->
-                                                runCatching { withContext(Dispatchers.IO) { repository.load(savedUrl) } }
-                                                    .onSuccess { restored.addAll(it) }
-                                            }
-                                            channels = restored.distinctBy { it.url }
-                                            status = "${remaining.size} kayıtlı liste kaldı."
-                                            loading = false
-                                        }
-                                    }
-                                ) {
-                                    Icon(Icons.Default.Delete, "Listeyi sil", tint = Color.LightGray)
-                                }
+                if (profiles.isEmpty()) Text("Henüz profil eklenmedi.")
+                else LazyColumn(Modifier.heightIn(max = 380.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(profiles, key = { it.id }) { profile ->
+                        Row(Modifier.fillMaxWidth().background(if (profile.id == activeProfileId) Color(0xFF342027) else Color(0xFF202027), RoundedCornerShape(10.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(profile.name, color = Color.White, fontWeight = FontWeight.Bold)
+                                Text(profile.url, color = Color.LightGray, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (profile.id == activeProfileId) Text("ŞU AN SEÇİLİ", color = Color(0xFFE50914), fontSize = 9.sp, fontWeight = FontWeight.Black)
                             }
+                            TextButton(enabled = !loading, onClick = {
+                                activeProfileId = profile.id; preferences.edit().putString("active_profile_id", profile.id).apply()
+                                scope.launch {
+                                    loading = true; status = "${profile.name} yükleniyor…"
+                                    runCatching { repository.load(profile.url) }.onSuccess { channels = it; seriesItems = emptyList(); selectedType = "all"; status = "${profile.name}: ${it.size} içerik yüklendi."; manageDialog = false }.onFailure { status = it.message ?: "Profil yüklenemedi." }
+                                    loading = false
+                                }
+                            }) { Text("SEÇ") }
+                            IconButton(enabled = !loading, onClick = {
+                                val remaining = profiles.filterNot { it.id == profile.id }; profiles = remaining
+                                preferences.edit().putString("playlist_profiles", profilesToJson(remaining)).apply()
+                                if (activeProfileId == profile.id) {
+                                    activeProfileId = remaining.firstOrNull()?.id.orEmpty(); preferences.edit().putString("active_profile_id", activeProfileId).apply()
+                                    scope.launch {
+                                        loading = true
+                                        val next = remaining.firstOrNull()
+                                        if (next == null) { channels = emptyList(); status = "Aktif profil silindi." }
+                                        else runCatching { repository.load(next.url) }.onSuccess { channels = it; status = "${next.name} yüklendi." }.onFailure { channels = emptyList(); status = it.message ?: "Profil yüklenemedi." }
+                                        loading = false
+                                    }
+                                }
+                            }) { Icon(Icons.Default.Delete, "Profili sil", tint = Color.LightGray) }
                         }
                     }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { manageDialog = false }) { Text("TAMAM") }
-            }
-        )
+            }, confirmButton = { TextButton(onClick = { manageDialog = false }) { Text("KAPAT") } })
     }
 
     if (selectedSeries != null) {
@@ -395,60 +388,44 @@ private fun IptvHome() {
         )
     }
     if (addDialog) {
-        AlertDialog(
-            onDismissRequest = { if (!loading) addDialog = false },
-            title = { Text("M3U listesi ekle") },
+        AlertDialog(onDismissRequest = { if (!loading) addDialog = false }, title = { Text("Yeni yayın profili oluştur") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = url, onValueChange = { url = it },
-                        label = { Text("M3U bağlantıları (her satıra bir link)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                        minLines = 2,
-                        maxLines = 5
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(value = profileName, onValueChange = { profileName = it }, label = { Text("Profil adı (ör. Spor, Aile, Film)") }, singleLine = true)
+                    OutlinedTextField(value = url, onValueChange = { url = it }, label = { Text("Bu profile ait tek M3U bağlantısı") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), minLines = 2, maxLines = 3)
+                    Text("Her bağlantı ayrı bir profil olarak saklanır. Profilleri karıştırmadan istediğini seçebilirsin.", color = Color.LightGray, fontSize = 11.sp)
                     Text(status, color = Color.LightGray, fontSize = 12.sp)
                 }
-            },
-            confirmButton = {
+            }, confirmButton = {
                 TextButton(enabled = !loading, onClick = {
                     scope.launch {
-                        loading = true
-                        status = "Liste indiriliyor ve kontrol ediliyor…"
+                        loading = true; status = "Profil bağlantısı doğrulanıyor…"
                         runCatching {
-                            val urls = url.split(Regex("[\\r\\n,;]+"))
-                                .map { it.trim() }
-                                .filter { it.startsWith("http://") || it.startsWith("https://") }
-                                .distinct()
-                            require(urls.isNotEmpty()) { "En az bir geçerli M3U bağlantısı girin." }
-                            val imported = mutableListOf<Channel>()
-                            val saved = preferences.getStringSet("playlists", emptySet()).orEmpty().toMutableSet()
-                            val failures = mutableListOf<String>()
-                            urls.forEach { playlistUrl ->
-                                runCatching { repository.load(playlistUrl) }
-                                    .onSuccess { imported.addAll(it); saved.add(playlistUrl) }
-                                    .onFailure { failures.add(it.message ?: "Liste yüklenemedi.") }
-                            }
-                            require(imported.isNotEmpty()) {
-                                failures.firstOrNull() ?: "Hiçbir listeden kanal alınamadı."
-                            }
-                            preferences.edit().putStringSet("playlists", saved).apply()
-                            channels = (channels + imported).distinctBy { it.url }
-                            status = "${urls.size} bağlantı işlendi, ${imported.size} kanal eklendi, ${failures.size} hata."
-                            url = ""
-                            addDialog = false
-                        }.onFailure { status = it.message ?: "Listeler yüklenemedi." }
+                            val cleanUrl = url.trim()
+                            require(profileName.isNotBlank()) { "Profil adı girin." }
+                            require(cleanUrl.startsWith("http://") || cleanUrl.startsWith("https://")) { "Geçerli bir M3U bağlantısı girin." }
+                            require(!cleanUrl.contains(Regex("[\\\\r\\\\n,;]"))) { "Her profile yalnızca bir bağlantı ekleyin." }
+                            val imported = repository.load(cleanUrl)
+                            val profile = PlaylistProfile(java.util.UUID.randomUUID().toString(), profileName.trim(), cleanUrl)
+                            val updated = profiles + profile; profiles = updated
+                            preferences.edit().putString("playlist_profiles", profilesToJson(updated)).putString("active_profile_id", profile.id).apply()
+                            activeProfileId = profile.id; channels = imported; seriesItems = emptyList()
+                            status = "${profile.name}: ${imported.size} içerik yüklendi."
+                            profileName = ""; url = ""; addDialog = false
+                        }.onFailure { status = it.message ?: "Profil oluşturulamadı." }
                         loading = false
                     }
-                }) {
-                    if (loading) CircularProgressIndicator(Modifier.size(18.dp)) else Text("YÜKLE")
-                }
-            },
-            dismissButton = { TextButton(enabled = !loading, onClick = { addDialog = false }) { Text("İPTAL") } }
-        )
+                }) { if (loading) CircularProgressIndicator(Modifier.size(18.dp)) else Text("PROFİLİ OLUŞTUR") }
+            }, dismissButton = { TextButton(enabled = !loading, onClick = { addDialog = false }) { Text("İPTAL") } })
     }
 }
 
+
+private fun profilesToJson(profiles: List<PlaylistProfile>): String {
+    val array = org.json.JSONArray()
+    profiles.forEach { array.put(org.json.JSONObject().put("id", it.id).put("name", it.name).put("url", it.url)) }
+    return array.toString()
+}
 
 @Composable
 private fun PremiumRail(title: String, eyebrow: String, channels: List<Channel>, onPlay: (Channel) -> Unit) {
