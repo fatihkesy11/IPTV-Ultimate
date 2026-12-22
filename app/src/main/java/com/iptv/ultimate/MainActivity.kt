@@ -468,7 +468,7 @@ private fun IptvHome() {
                                 }
                             }
                         }
-                    } else if (selectedType == "series") items(visibleSeries, key = { "series_" + it.id }) { series ->
+                    } else if (selectedType == "series" && visibleSeries.isNotEmpty()) items(visibleSeries, key = { "series_" + it.id }) { series ->
                         SeriesLibraryRow(series) {
                             selectedSeries = series
                             seriesEpisodes = emptyList()
