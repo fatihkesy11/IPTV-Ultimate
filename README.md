@@ -2,12 +2,15 @@
 
 Kotlin + Jetpack Compose tabanlı Android telefon ve Android TV IPTV oynatıcı projesi.
 
-## Özellikler
+## Mevcut özellikler
 - Türkçe, koyu temalı Compose arayüzü
-- M3U / M3U8 URL listesini indirme ve kanal ayrıştırma
+- Birden fazla M3U / M3U8 bağlantısını toplu ekleme (satır, virgül veya noktalı virgülle ayırma)
+- Liste adreslerini cihazda saklama ve uygulama açılışında yeniden yükleme
+- M3U kanal adı, grup ve logo metadatasını ayrıştırma
 - Kanal ve kategori adına göre arama
 - AndroidX Media3 / ExoPlayer ile yayın oynatma
-- Android TV launcher kategorisi
+- Android TV launcher desteği
+- GitHub Actions ile otomatik birim testi ve debug APK derleme
 
 ## Geliştirme
 - Android Studio
@@ -15,7 +18,14 @@ Kotlin + Jetpack Compose tabanlı Android telefon ve Android TV IPTV oynatıcı 
 - Android SDK 35
 - Gradle 8.9
 
-Projeyi Android Studio ile açıp Gradle senkronizasyonu yaptıktan sonra `app` yapılandırmasını çalıştırabilirsiniz. CI derlemesi GitHub Actions üzerinde her push ve pull request'te çalışır.
+Projeyi Android Studio ile açıp Gradle senkronizasyonu yaptıktan sonra `app` yapılandırmasını çalıştırabilirsiniz. GitHub Actions iş akışı her push ve pull request'te `testDebugUnitTest` ve `assembleDebug` görevlerini çalıştırır.
 
-## Durum
-Bu depo geliştirme aşamasındadır. Otomatik derleme başarılı olsa bile gerçek IPTV sağlayıcıları, telefonlar ve Android TV cihazları üzerinde ayrıca test edilmelidir. Şu an çoklu liste saklama, Xtream Codes, film/dizi kataloğu ve toplu yayın erişilebilirlik taraması tamamlanmış değildir.
+## Henüz tamamlanmayanlar
+- Xtream Codes giriş desteği
+- Film ve dizi kataloğu
+- Yayınların toplu erişilebilirlik / sağlık testi
+- Kayıtlı listeleri uygulama içinden yönetme ve silme
+- Gelişmiş TV kumandası odak akışı ve gerçek Android TV cihaz testi
+- Gerçek sağlayıcı listeleriyle cihaz üzerinde oynatma testi
+
+Bu uygulama yalnızca kullanıcının yasal olarak erişim hakkına sahip olduğu yayın listeleriyle kullanılmalıdır. Otomatik derleme başarılı olsa bile gerçek cihaz ve yayın sağlayıcıları üzerinde ayrıca test yapılmalıdır.
