@@ -1,0 +1,85 @@
+package com.iptv.ultimate.data
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+class XtreamRepository {
+    data class LoginResult(
+        val channels: List<Channel>,
+        val accountStatus: String
+    )
+
+    fun login(server: String, username: String, password: String): LoginResult {
+        require(server.startsWith("http://") || server.startsWith("https://")) {
+            "Sunucu adresi http:// veya https:// ile başlamalı."
+        }
+        require(username.isNotBlank() && password.isNotBlank()) {
+            "Kullanıcı adı ve şifre zorunludur."
+        }
+
+        val baseUrl = server.trim().trimEnd('/')
+        val query = "username=${encode(username)}&password=${encode(password)}"
+        val account = getJson("$baseUrl/player_api.php?$query")
+        val userInfo = account.optJSONObject("user_info")
+            ?: throw IllegalStateException("Sunucu Xtream Codes hesabı döndürmedi.")
+        require(userInfo.optInt("auth", 0) == 1) { "Kullanıcı adı veya şifre geçersiz." }
+        val status = userInfo.optString("status", "Aktif")
+
+        val categoriesJson = getJson("$baseUrl/player_api.php?$query&action=get_live_categories")
+        val categories = mutableMapOf<String, String>()
+        for (i in 0 until categoriesJson.length()) {
+            val item = categoriesJson.optJSONObject(i) ?: continue
+            val id = item.optString("category_id")
+            if (id.isNotBlank()) categories[id] = item.optString("category_name", "Diğer")
+        }
+
+        val streams = getJson("$baseUrl/player_api.php?$query&action=get_live_streams")
+        val channels = mutableListOf<Channel>()
+        for (i in 0 until streams.length()) {
+            val item = streams.optJSONObject(i) ?: continue
+            val streamId = item.optString("stream_id")
+            if (streamId.isBlank()) continue
+            val extension = item.optString("container_extension", "ts")
+                .ifBlank { "ts" }.removePrefix(".")
+            val streamUrl = "$baseUrl/live/${encodePath(username)}/${encodePath(password)}/$streamId.$extension"
+            val categoryId = item.optString("category_id")
+            channels += Channel(
+                id = "xtream_$streamId",
+                name = item.optString("name", "Kanal $streamId"),
+                url = streamUrl,
+                group = categories[categoryId] ?: "Diğer",
+                logo = item.optString("stream_icon").takeIf { it.startsWith("http") }
+            )
+        }
+        return LoginResult(channels, status)
+    }
+
+    private fun getJson(address: String): JSONArray {
+        val connection = (URL(address).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 15000
+            readTimeout = 25000
+            instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "IPTV-Ultimate/1.0")
+        }
+        try {
+            val code = connection.responseCode
+            require(code in 200..299) { "Xtream sunucusu HTTP $code hatası döndürdü." }
+            val text = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val trimmed = text.trim()
+            if (trimmed.startsWith("[")) return JSONArray(trimmed)
+            val objectValue = JSONObject(trimmed)
+            return objectValue.optJSONArray("data") ?: JSONArray().put(objectValue)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun encode(value: String): String =
+        URLEncoder.encode(value, Charsets.UTF_8.name())
+
+    private fun encodePath(value: String): String =
+        encode(value).replace("+", "%20")
+}
