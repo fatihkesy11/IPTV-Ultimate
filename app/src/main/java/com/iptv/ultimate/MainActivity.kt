@@ -310,7 +310,7 @@ private fun IptvHome() {
                             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).background(Color(0xFF1B1B22), RoundedCornerShape(12.dp)).padding(13.dp)) {
                                 Text(channel.name, color = Color.White, fontWeight = FontWeight.Bold)
                                 Text(current?.let { formatEpgTime(it.startMillis) + "  " + it.title } ?: "Şu anda program bilgisi yok", color = Color(0xFFE6BD71), fontSize = 13.sp)
-                                Text(next?.let { "Sıradaki  " + formatEpgTime(it.startMillis) + "  " + it.title } ?: "Sonraki program bilgisi yok", color = Color.LightGray, fontSize = 14.sp)
+                                Text(next?.let { "Sıradaki  " + formatEpgTime(it.startMillis) + "  " + it.title } ?: "Sonraki program bilgisi yok", color = Color.LightGray, fontSize = 12.sp)
                                 if (current != null && current.description.isNotBlank()) Text(current.description, color = Color.Gray, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                         }
@@ -323,14 +323,14 @@ private fun IptvHome() {
                             }
                         }.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(52.dp).background(Color(0xFF51202B), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) { Text(series.name.take(1), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black) }
-                            Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Text(series.name, color = Color.White, fontWeight = FontWeight.Bold); Text(series.category, color = Color.Gray, fontSize = 14.sp) }
+                            Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Text(series.name, color = Color.White, fontWeight = FontWeight.Bold); Text(series.category, color = Color.Gray, fontSize = 12.sp) }
                             Icon(Icons.Default.PlayArrow, null, tint = Color(0xFF8065FF))
                         }
                     } else items(visibleChannels, key = { it.id }) { channel ->
                         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).background(Color(0xFF1B1B22), RoundedCornerShape(12.dp)).clickable { playChannel(channel) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(50.dp).background(Brush.linearGradient(listOf(Color(0xFF68232E), Color(0xFF25212A))), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) { Text(channel.name.take(1).uppercase(), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black) }
                             Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Text(channel.name, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(channel.group, color = Color.Gray, fontSize = 14.sp) }
-                            Text(if (channel.mediaType == "movie") "FİLM" else "CANLI", color = Color(0xFFB5A3FF), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text(if (channel.mediaType == "movie") "FİLM" else "CANLI", color = Color(0xFFB5A3FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             IconButton(onClick = {
                                 favoriteIds = if (channel.id in favoriteIds) favoriteIds - channel.id else favoriteIds + channel.id
                                 preferences.edit().putStringSet("favorites_$activeProfileId", favoriteIds).apply()
@@ -344,7 +344,7 @@ private fun IptvHome() {
             listOf("all" to "Keşfet", "live" to "Canlı", "movie" to "Filmler", "series" to "Diziler", "favorites" to "Favoriler", "recent" to "Geçmiş", "guide" to "Rehber").forEach { pair ->
                 Column(Modifier.weight(1f).clickable { selectedType = pair.first }.padding(3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(when (pair.first) { "live" -> Icons.Default.LiveTv; "movie" -> Icons.Default.Movie; "series" -> Icons.Default.VideoLibrary; "favorites" -> Icons.Default.Star; "recent" -> Icons.Default.History; "guide" -> Icons.Default.List; else -> Icons.Default.Home }, pair.second, tint = if (selectedType == pair.first) Color(0xFF8065FF) else Color(0xFF8798B8), modifier = Modifier.size(21.dp))
-                    Text(pair.second, color = if (selectedType == pair.first) Color.White else Color(0xFF8798B8), fontSize = 14.sp, maxLines = 1)
+                    Text(pair.second, color = if (selectedType == pair.first) Color.White else Color(0xFF8798B8), fontSize = 12.sp, maxLines = 1)
                 }
             }
         }
@@ -438,7 +438,7 @@ private fun IptvHome() {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = epgUrl, onValueChange = { epgUrl = it }, label = { Text("XMLTV / EPG adresi") }, minLines = 2, maxLines = 3, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-                    Text("M3U içindeki tvg-id bilgileriyle eşleştirme yapılır; bulunamazsa kanal adı denenir.", color = Color.LightGray, fontSize = 14.sp)
+                    Text("M3U içindeki tvg-id bilgileriyle eşleştirme yapılır; bulunamazsa kanal adı denenir.", color = Color.LightGray, fontSize = 12.sp)
                     if (epgPrograms.isNotEmpty()) Text(epgPrograms.size.toString() + " program yüklü.", color = Color(0xFFE6BD71), fontSize = 14.sp)
                 }
             },
