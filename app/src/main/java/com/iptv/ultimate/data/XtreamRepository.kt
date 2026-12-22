@@ -36,7 +36,7 @@ class XtreamRepository {
             if (id.isNotBlank()) categories[id] = item.optString("category_name", "Diğer")
         }
 
-        val streams = getJson("$baseUrl/player_api.php?$query&action=get_live_streams")
+        val streams = getArray("$baseUrl/player_api.php?$query&action=get_live_streams")
         val channels = mutableListOf<Channel>()
         for (i in 0 until streams.length()) {
             val item = streams.optJSONObject(i) ?: continue
@@ -54,7 +54,7 @@ class XtreamRepository {
                 logo = item.optString("stream_icon").takeIf { it.startsWith("http") }
             )
         }
-        val vodCategoriesJson = getJson("$baseUrl/player_api.php?$query&action=get_vod_categories")
+        val vodCategoriesJson = getArray("$baseUrl/player_api.php?$query&action=get_vod_categories")
         val vodCategories = mutableMapOf<String, String>()
         for (i in 0 until vodCategoriesJson.length()) {
             val item = vodCategoriesJson.optJSONObject(i) ?: continue
@@ -62,7 +62,7 @@ class XtreamRepository {
             if (id.isNotBlank()) vodCategories[id] = item.optString("category_name", "Filmler")
         }
 
-        val movies = getJson("$baseUrl/player_api.php?$query&action=get_vod_streams")
+        val movies = getArray("$baseUrl/player_api.php?$query&action=get_vod_streams")
         for (i in 0 until movies.length()) {
             val item = movies.optJSONObject(i) ?: continue
             val streamId = item.optString("stream_id")
