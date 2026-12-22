@@ -8,7 +8,7 @@ class M3uParserTest {
     fun parsesChannelMetadataAndStreamUrl() {
         val input = """
             #EXTM3U
-            #EXTINF:-1 tvg-logo="https://example.com/logo.png" group-title="Haber",Örnek Haber
+            #EXTINF:-1 tvg-logo="https://example.com/logo.png" group-title="Haber",Örnek, Haber
             https://example.com/live.m3u8
         """.trimIndent()
 
