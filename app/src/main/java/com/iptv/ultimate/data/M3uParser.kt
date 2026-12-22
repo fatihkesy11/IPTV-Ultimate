@@ -31,7 +31,7 @@ object M3uParser {
                 }
                 line.startsWith("http://", ignoreCase = true) || line.startsWith("https://", ignoreCase = true) -> {
                     channels += Channel(
-                        id = "\${channels.size}_\${line.hashCode()}",
+                        id = "${channels.size}_${line.hashCode()}",
                         name = name,
                         url = line,
                         group = group,
