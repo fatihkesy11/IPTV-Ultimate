@@ -70,4 +70,21 @@ class M3uParserTest {
         assertEquals("sport.1", channel.tvgId)
         assertEquals("https://example.com/sport.png", channel.logo)
     }
+    @Test
+    fun identifiesXtreamM3uPlusMoviesAndSeriesEpisodes() {
+        val input = """
+            #EXTM3U
+            #EXTINF:-1 group-title="Aksiyon",Örnek Film
+            https://provider.example/movie/user/pass/123.mp4
+            #EXTINF:-1 group-title="Dram",Örnek Dizi S01E01
+            https://provider.example/series/user/pass/456.mkv
+            #EXTINF:-1 group-title="Haber",Örnek Haber
+            https://provider.example/live/user/pass/789.ts
+        """.trimIndent()
+
+        val channels = M3uParser.parse(input)
+
+        assertEquals(listOf("movie", "episode", "live"), channels.map { it.mediaType })
+    }
+
 }
