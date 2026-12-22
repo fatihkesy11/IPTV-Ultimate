@@ -3,6 +3,9 @@
 Kotlin + Jetpack Compose tabanlı Android telefon ve Android TV IPTV oynatıcı projesi.
 
 ## Mevcut özellikler
+- Xtream Codes kullanıcı adı / şifre ile hesap doğrulama
+- Xtream canlı TV ve film kataloğu, kategori adları ve yayın URL'leri
+- İçerik filtreleri: tümü, canlı TV ve filmler
 - Türkçe, koyu temalı Compose arayüzü
 - Birden fazla M3U / M3U8 bağlantısını toplu ekleme (satır, virgül veya noktalı virgülle ayırma)
 - Liste adreslerini cihazda saklama ve uygulama açılışında yeniden yükleme
