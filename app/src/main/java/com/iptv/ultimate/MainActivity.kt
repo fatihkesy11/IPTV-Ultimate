@@ -363,10 +363,20 @@ private fun IptvHome() {
                             Text("Yayın kontrolü", Modifier.weight(1f), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                             TextButton(enabled = !loading && !checkingStreams, onClick = {
                                 scope.launch {
-                                    checkingStreams = true; status = "Yayınlar kontrol ediliyor…"
-                                    val result = repository.checkStreams(channels.take(300))
-                                    status = result.first.toString() + " / " + result.second + " yayın erişilebilir."
-                                    checkingStreams = false
+                                    checkingStreams = true
+                                    status = "Tüm yayınlar kontrol ediliyor…"
+                                    try {
+                                        if (channels.isEmpty()) {
+                                            status = "Kontrol edilecek yayın bulunamadı."
+                                        } else {
+                                            val result = repository.checkStreams(channels)
+                                            status = "${result.first} / ${result.second} yayın erişilebilir. Toplam liste: ${channels.size}."
+                                        }
+                                    } catch (error: Exception) {
+                                        status = error.localizedMessage ?: "Yayın kontrolü tamamlanamadı."
+                                    } finally {
+                                        checkingStreams = false
+                                    }
                                 }
                             }) { if (checkingStreams) CircularProgressIndicator(Modifier.size(15.dp), color = Violet) else Text("BAĞLANTILARI TEST ET", color = Color(0xFFB5A3FF), fontSize = 10.sp) }
                         }
