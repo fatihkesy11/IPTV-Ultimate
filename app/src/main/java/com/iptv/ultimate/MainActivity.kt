@@ -61,11 +61,6 @@ private fun IptvHome() {
     val xtreamRepository = remember { XtreamRepository() }
     val player = remember { ExoPlayer.Builder(context).build() }
     DisposableEffect(Unit) { onDispose { player.release() } }
-    BackHandler(enabled = selected != null) {
-        player.stop()
-        selected = null
-    }
-
     var url by remember { mutableStateOf("") }
     var channels by remember { mutableStateOf(emptyList<Channel>()) }
     var selected by remember { mutableStateOf<Channel?>(null) }
@@ -80,6 +75,11 @@ private fun IptvHome() {
     var xtreamPassword by remember { mutableStateOf("") }
     val preferences = remember {
         context.getSharedPreferences("iptv_ultimate", Context.MODE_PRIVATE)
+    }
+
+    BackHandler(enabled = selected != null) {
+        player.stop()
+        selected = null
     }
 
     LaunchedEffect(Unit) {
