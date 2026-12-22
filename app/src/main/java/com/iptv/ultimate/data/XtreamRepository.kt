@@ -52,7 +52,8 @@ class XtreamRepository {
                 name = item.optString("name", "Kanal $streamId"),
                 url = streamUrl,
                 group = categories[categoryId] ?: "Diğer",
-                logo = item.optString("stream_icon").takeIf { it.startsWith("http") }
+                logo = item.optString("stream_icon").takeIf { it.startsWith("http") },
+                tvgId = item.optString("epg_channel_id").ifBlank { null }
             )
         }
         val vodCategoriesJson = getArray("$baseUrl/player_api.php?$query&action=get_vod_categories")
