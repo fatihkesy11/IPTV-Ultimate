@@ -352,6 +352,12 @@ private fun IptvHome() {
                             }) { if (checkingStreams) CircularProgressIndicator(Modifier.size(15.dp), color = Violet) else Text("BAĞLANTILARI TEST ET", color = Color(0xFFB5A3FF), fontSize = 10.sp) }
                         }
                     }
+                    if (movieItems.isNotEmpty()) item {
+                        PremiumRail("Öne Çıkan Filmler", "FİLM ARŞİVİ", movieItems.take(16), playChannel)
+                    }
+                    if (liveItems.isNotEmpty()) item {
+                        PremiumRail("Canlı Yayınlar", "ŞİMDİ İZLE", liveItems.take(16), playChannel)
+                    }
                     if (channels.isEmpty() && seriesItems.isEmpty()) item {
                         Text("İçeriklerin görünmesi için bir M3U listesi ekle veya Xtream hesabınla giriş yap.", Modifier.padding(horizontal = 22.dp), color = Color(0xFF9AAAC8), fontSize = 13.sp)
                     }
@@ -439,8 +445,11 @@ private fun IptvHome() {
                             Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Text(channel.name, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(channel.group, color = Color.Gray, fontSize = 14.sp) }
                             Text(if (channel.mediaType == "movie") "FİLM" else "CANLI", color = Color(0xFFB5A3FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             IconButton(onClick = {
-                                favoriteIds = if (channel.id in favoriteIds) favoriteIds - channel.id else favoriteIds + channel.id
-                                preferences.edit().putStringSet("favorites_$activeProfileId", favoriteIds).apply()
+                                val updatedFavorites = if (channel.id in favoriteIds) favoriteIds - channel.id else favoriteIds + channel.id
+                                favoriteIds = updatedFavorites
+                                if (activeProfileId.isNotBlank()) {
+                                    preferences.edit().putStringSet("favorites_$activeProfileId", updatedFavorites).apply()
+                                }
                             }, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.Star, "Favorilere ekle/çıkar", tint = if (channel.id in favoriteIds) Color(0xFFFFC857) else Color(0xFF777780)) }
                         }
                     }
@@ -471,7 +480,7 @@ private fun IptvHome() {
                                 if (profile.id == activeProfileId) Text("ŞU AN SEÇİLİ", color = Color(0xFF8065FF), fontSize = 10.sp, fontWeight = FontWeight.Black)
                             }
                             TextButton(enabled = !loading, onClick = {
-                                activeProfileId = profile.id; preferences.edit().putString("active_profile_id", profile.id).apply()
+                                activeProfileId = profile.id; selectedLiveGroup = "Tümü"; preferences.edit().putString("active_profile_id", profile.id).apply()
                                 scope.launch {
                                     loading = true; status = "${profile.name} yükleniyor…"
                                     runCatching {
@@ -654,6 +663,7 @@ private fun IptvHome() {
                             seriesItems = emptyList()
                             preferences.edit().putString("playlist_profiles", profilesToJson(updated)).putString("active_profile_id", active.id).apply()
                             selectedType = "all"
+                            selectedLiveGroup = "Tümü"
                             status = "$importedCount liste eklendi" + if (failedCount > 0) ", $failedCount bağlantı başarısız." else "."
                             addDialog = false
                             bulkUrls = ""
