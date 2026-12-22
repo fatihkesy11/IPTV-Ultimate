@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -60,6 +61,10 @@ private fun IptvHome() {
     val xtreamRepository = remember { XtreamRepository() }
     val player = remember { ExoPlayer.Builder(context).build() }
     DisposableEffect(Unit) { onDispose { player.release() } }
+    BackHandler(enabled = selected != null) {
+        player.stop()
+        selected = null
+    }
 
     var url by remember { mutableStateOf("") }
     var channels by remember { mutableStateOf(emptyList<Channel>()) }
@@ -160,7 +165,7 @@ private fun IptvHome() {
                         Text(channel.name, color = Color.White, fontWeight = FontWeight.SemiBold)
                         Text(channel.group, color = Color.LightGray, fontSize = 11.sp)
                     }
-                    Text("İZLE", color = Violet, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(if (channel.mediaType == "movie") "FİLM" else "CANLI", color = Violet, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
