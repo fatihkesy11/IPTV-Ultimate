@@ -154,9 +154,10 @@ private fun IptvHome() {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = url, onValueChange = { url = it },
-                        label = { Text("M3U / M3U8 bağlantısı") },
+                        label = { Text("M3U bağlantıları (her satıra bir link)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                        singleLine = true
+                        minLines = 2,
+                        maxLines = 5
                     )
                     Text(status, color = Color.LightGray, fontSize = 12.sp)
                 }
@@ -166,17 +167,29 @@ private fun IptvHome() {
                     scope.launch {
                         loading = true
                         status = "Liste indiriliyor ve kontrol ediliyor…"
-                        runCatching { repository.load(url.trim()) }
-                            .onSuccess {
-                                val saved = preferences.getStringSet("playlists", emptySet()).orEmpty().toMutableSet()
-                                saved.add(url.trim())
-                                preferences.edit().putStringSet("playlists", saved).apply()
-                                channels = (channels + it).distinctBy { channel -> channel.url }
-                                status = "${it.size} kanal eklendi. Toplam ${channels.size} kanal."
-                                url = ""
-                                addDialog = false
+                        runCatching {
+                            val urls = url.split(Regex("[\\r\\n,;]+"))
+                                .map { it.trim() }
+                                .filter { it.startsWith("http://") || it.startsWith("https://") }
+                                .distinct()
+                            require(urls.isNotEmpty()) { "En az bir geçerli M3U bağlantısı girin." }
+                            val imported = mutableListOf<Channel>()
+                            val saved = preferences.getStringSet("playlists", emptySet()).orEmpty().toMutableSet()
+                            val failures = mutableListOf<String>()
+                            urls.forEach { playlistUrl ->
+                                runCatching { repository.load(playlistUrl) }
+                                    .onSuccess { imported.addAll(it); saved.add(playlistUrl) }
+                                    .onFailure { failures.add(it.message ?: "Liste yüklenemedi.") }
                             }
-                            .onFailure { status = it.message ?: "Liste yüklenemedi." }
+                            require(imported.isNotEmpty()) {
+                                failures.firstOrNull() ?: "Hiçbir listeden kanal alınamadı."
+                            }
+                            preferences.edit().putStringSet("playlists", saved).apply()
+                            channels = (channels + imported).distinctBy { it.url }
+                            status = "${urls.size} bağlantı işlendi, ${imported.size} kanal eklendi, ${failures.size} hata."
+                            url = ""
+                            addDialog = false
+                        }.onFailure { status = it.message ?: "Listeler yüklenemedi." }
                         loading = false
                     }
                 }) {
