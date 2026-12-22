@@ -22,13 +22,13 @@ class XtreamRepository {
 
         val baseUrl = server.trim().trimEnd('/')
         val query = "username=${encode(username)}&password=${encode(password)}"
-        val account = getJson("$baseUrl/player_api.php?$query")
+        val account = getObject("$baseUrl/player_api.php?$query")
         val userInfo = account.optJSONObject("user_info")
             ?: throw IllegalStateException("Sunucu Xtream Codes hesabı döndürmedi.")
         require(userInfo.optInt("auth", 0) == 1) { "Kullanıcı adı veya şifre geçersiz." }
         val status = userInfo.optString("status", "Aktif")
 
-        val categoriesJson = getJson("$baseUrl/player_api.php?$query&action=get_live_categories")
+        val categoriesJson = getArray("$baseUrl/player_api.php?$query&action=get_live_categories")
         val categories = mutableMapOf<String, String>()
         for (i in 0 until categoriesJson.length()) {
             val item = categoriesJson.optJSONObject(i) ?: continue
@@ -82,7 +82,19 @@ class XtreamRepository {
         return LoginResult(channels, status)
     }
 
-    private fun getJson(address: String): JSONArray {
+    private fun getObject(address: String): JSONObject {
+        val text = requestText(address)
+        return JSONObject(text.trim())
+    }
+
+    private fun getArray(address: String): JSONArray {
+        val trimmed = requestText(address).trim()
+        if (trimmed.startsWith("[")) return JSONArray(trimmed)
+        val objectValue = JSONObject(trimmed)
+        return objectValue.optJSONArray("data") ?: JSONArray()
+    }
+
+    private fun requestText(address: String): String {
         val connection = (URL(address).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15000
             readTimeout = 25000
@@ -92,11 +104,7 @@ class XtreamRepository {
         try {
             val code = connection.responseCode
             require(code in 200..299) { "Xtream sunucusu HTTP $code hatası döndürdü." }
-            val text = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            val trimmed = text.trim()
-            if (trimmed.startsWith("[")) return JSONArray(trimmed)
-            val objectValue = JSONObject(trimmed)
-            return objectValue.optJSONArray("data") ?: JSONArray().put(objectValue)
+            return connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
         } finally {
             connection.disconnect()
         }
