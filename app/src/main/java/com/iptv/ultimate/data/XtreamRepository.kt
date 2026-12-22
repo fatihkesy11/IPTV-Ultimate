@@ -54,6 +54,31 @@ class XtreamRepository {
                 logo = item.optString("stream_icon").takeIf { it.startsWith("http") }
             )
         }
+        val vodCategoriesJson = getJson("$baseUrl/player_api.php?$query&action=get_vod_categories")
+        val vodCategories = mutableMapOf<String, String>()
+        for (i in 0 until vodCategoriesJson.length()) {
+            val item = vodCategoriesJson.optJSONObject(i) ?: continue
+            val id = item.optString("category_id")
+            if (id.isNotBlank()) vodCategories[id] = item.optString("category_name", "Filmler")
+        }
+
+        val movies = getJson("$baseUrl/player_api.php?$query&action=get_vod_streams")
+        for (i in 0 until movies.length()) {
+            val item = movies.optJSONObject(i) ?: continue
+            val streamId = item.optString("stream_id")
+            if (streamId.isBlank()) continue
+            val extension = item.optString("container_extension", "mp4")
+                .ifBlank { "mp4" }.removePrefix(".")
+            val categoryId = item.optString("category_id")
+            channels += Channel(
+                id = "xtream_movie_$streamId",
+                name = item.optString("name", "Film $streamId"),
+                url = "$baseUrl/movie/${encodePath(username)}/${encodePath(password)}/$streamId.$extension",
+                group = vodCategories[categoryId] ?: "Filmler",
+                logo = item.optString("stream_icon").takeIf { it.startsWith("http") },
+                mediaType = "movie"
+            )
+        }
         return LoginResult(channels, status)
     }
 
