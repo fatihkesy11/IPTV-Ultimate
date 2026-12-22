@@ -30,12 +30,21 @@ object M3uParser {
                     group = line.substringAfter(':').trim().ifBlank { group }
                 }
                 line.startsWith("http://", ignoreCase = true) || line.startsWith("https://", ignoreCase = true) -> {
+                    val streamPath = runCatching {
+                        java.net.URI(line).path.orEmpty().lowercase(Locale.ROOT)
+                    }.getOrDefault("")
+                    val mediaType = when {
+                        "/movie/" in streamPath -> "movie"
+                        "/series/" in streamPath -> "episode"
+                        else -> "live"
+                    }
                     channels += Channel(
                         id = "${channels.size}_${line.hashCode()}",
                         name = name,
                         url = line,
                         group = group,
                         logo = logo,
+                        mediaType = mediaType,
                         tvgId = tvgId
                     )
                     name = "Bilinmeyen kanal"
