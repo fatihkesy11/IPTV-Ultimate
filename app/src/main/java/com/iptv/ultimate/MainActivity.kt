@@ -65,6 +65,7 @@ private fun IptvHome() {
     var channels by remember { mutableStateOf(emptyList<Channel>()) }
     var selected by remember { mutableStateOf<Channel?>(null) }
     var search by remember { mutableStateOf("") }
+    var selectedType by remember { mutableStateOf("all") }
     var status by remember { mutableStateOf("M3U bağlantınızı ekleyerek başlayın.") }
     var loading by remember { mutableStateOf(false) }
     var addDialog by remember { mutableStateOf(false) }
@@ -131,9 +132,18 @@ private fun IptvHome() {
             leadingIcon = { Icon(Icons.Default.Search, null) }
         )
         Spacer(Modifier.height(10.dp))
-        Text("KANALLAR  •  ${channels.size}", color = Color.LightGray, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = selectedType == "all", onClick = { selectedType = "all" }, label = { Text("Tümü") })
+            FilterChip(selected = selectedType == "live", onClick = { selectedType = "live" }, label = { Text("Canlı TV") })
+            FilterChip(selected = selectedType == "movie", onClick = { selectedType = "movie" }, label = { Text("Filmler") })
+        }
+        val visibleChannels = channels.filter {
+            (selectedType == "all" || it.mediaType == selectedType) &&
+                (it.name.contains(search, true) || it.group.contains(search, true))
+        }
+        Text("İÇERİK  •  ${visibleChannels.size}", color = Color.LightGray, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.weight(1f)) {
-            items(channels.filter { it.name.contains(search, true) || it.group.contains(search, true) }, key = { it.id }) { channel ->
+            items(visibleChannels, key = { it.id }) { channel ->
                 Row(
                     Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(12.dp))
                         .clickable {
@@ -176,7 +186,7 @@ private fun IptvHome() {
                         runCatching { withContext(Dispatchers.IO) { xtreamRepository.login(xtreamServer.trim(), xtreamUsername.trim(), xtreamPassword) } }
                             .onSuccess { result ->
                                 channels = (channels + result.channels).distinctBy { it.url }
-                                status = "Xtream: ${result.accountStatus}. ${result.channels.size} canlı kanal yüklendi."
+                                status = "Xtream: ${result.accountStatus}. ${result.channels.count { it.mediaType == "live" }} canlı kanal ve ${result.channels.count { it.mediaType == "movie" }} film yüklendi."
                                 xtreamPassword = ""
                                 xtreamDialog = false
                             }
