@@ -156,6 +156,9 @@ private fun IptvHome() {
             }.onFailure { status = it.message ?: "Profil yüklenemedi." }
             loading = false
         }
+        if (epgUrl.isNotBlank()) {
+            runCatching { xmlTvRepository.load(epgUrl) }.onSuccess { epgPrograms = it }
+        }
     }
 
     val playChannel: (Channel) -> Unit = { channel ->
