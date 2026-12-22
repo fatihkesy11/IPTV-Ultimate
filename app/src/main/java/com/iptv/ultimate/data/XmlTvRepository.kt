@@ -13,7 +13,8 @@ data class EpgProgram(
     val title: String,
     val description: String,
     val startMillis: Long,
-    val stopMillis: Long
+    val stopMillis: Long,
+    val channelName: String = ""
 )
 
 class XmlTvRepository {
@@ -50,6 +51,8 @@ class XmlTvRepository {
         val result = mutableListOf<EpgProgram>()
         var event = parser.eventType
         var channelId = ""
+        var currentChannelId = ""
+        val channelNames = mutableMapOf<String, String>()
         var title = ""
         var description = ""
         var start = 0L
@@ -57,6 +60,11 @@ class XmlTvRepository {
         while (event != XmlPullParser.END_DOCUMENT) {
             when (event) {
                 XmlPullParser.START_TAG -> when (parser.name) {
+                    "channel" -> currentChannelId = parser.getAttributeValue(null, "id").orEmpty()
+                    "display-name" -> if (currentChannelId.isNotBlank()) {
+                        val displayName = parser.nextText().trim()
+                        if (displayName.isNotBlank()) channelNames.putIfAbsent(currentChannelId, displayName)
+                    }
                     "programme" -> {
                         channelId = parser.getAttributeValue(null, "channel").orEmpty()
                         start = parseDate(parser.getAttributeValue(null, "start").orEmpty())
@@ -67,7 +75,7 @@ class XmlTvRepository {
                     "desc" -> if (description.isBlank()) description = parser.nextText().trim()
                 }
                 XmlPullParser.END_TAG -> if (parser.name == "programme" && channelId.isNotBlank() && title.isNotBlank() && stop > start) {
-                    result += EpgProgram(channelId, title, description, start, stop)
+                    result += EpgProgram(channelId, title, description, start, stop, channelNames[channelId].orEmpty())
                 }
             }
             event = parser.next()
@@ -75,10 +83,11 @@ class XmlTvRepository {
         return result.sortedBy { it.startMillis }
     }
 
-    private fun parseDate(value: String): Long = runCatching {
+    private fun parseDate(value: String): Long {
         val normalized = value.trim().replace(Regex("\\s+"), " ")
-        val format = SimpleDateFormat("yyyyMMddHHmmss Z", Locale.US).apply { isLenient = false }
-        format.timeZone = TimeZone.getTimeZone("UTC")
-        format.parse(normalized)?.time ?: 0L
-    }.getOrDefault(0L)
+        val pattern = if (normalized.contains(" ")) "yyyyMMddHHmmss Z" else "yyyyMMddHHmmss"
+        return runCatching {
+            SimpleDateFormat(pattern, Locale.US).apply { isLenient = false }.parse(normalized)?.time ?: 0L
+        }.getOrDefault(0L)
+    }
 }
