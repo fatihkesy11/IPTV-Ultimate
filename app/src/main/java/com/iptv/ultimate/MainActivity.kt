@@ -51,6 +51,11 @@ import com.iptv.ultimate.data.Channel
 import com.iptv.ultimate.data.PlaylistRepository
 import com.iptv.ultimate.data.SeriesItem
 import com.iptv.ultimate.data.XtreamRepository
+import com.iptv.ultimate.data.XmlTvRepository
+import com.iptv.ultimate.data.EpgProgram
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -77,6 +82,7 @@ private fun IptvHome() {
     val scope = rememberCoroutineScope()
     val repository = remember { PlaylistRepository() }
     val xtreamRepository = remember { XtreamRepository() }
+    val xmlTvRepository = remember { XmlTvRepository() }
     val player = remember { ExoPlayer.Builder(context).build() }
     DisposableEffect(Unit) { onDispose { player.release() } }
     var url by remember { mutableStateOf("") }
@@ -103,6 +109,10 @@ private fun IptvHome() {
     var xtreamUsername by remember { mutableStateOf("") }
     var xtreamPassword by remember { mutableStateOf("") }
     var xtreamProfileName by remember { mutableStateOf("") }
+    var epgUrl by remember { mutableStateOf(preferencesEpgUrl(context)) }
+    var epgPrograms by remember { mutableStateOf(emptyList<EpgProgram>()) }
+    var epgDialog by remember { mutableStateOf(false) }
+    var loadingEpg by remember { mutableStateOf(false) }
     val preferences = remember {
         context.getSharedPreferences("iptv_ultimate", Context.MODE_PRIVATE)
     }
@@ -187,13 +197,16 @@ private fun IptvHome() {
             )
         }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("all" to "Keşfet", "live" to "Canlı TV", "movie" to "Filmler", "series" to "Diziler", "favorites" to "Favoriler", "recent" to "Son izlenenler").forEach { pair ->
+            listOf("all" to "Keşfet", "live" to "Canlı TV", "movie" to "Filmler", "series" to "Diziler", "favorites" to "Favoriler", "recent" to "Son izlenenler", "guide" to "TV Rehberi").forEach { pair ->
                 Surface(onClick = { selectedType = pair.first }, color = if (selectedType == pair.first) Color(0xFFE50914) else Color(0xFF202027), shape = RoundedCornerShape(24.dp)) {
                     Text(pair.second, Modifier.padding(horizontal = 18.dp, vertical = 9.dp), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
             Surface(onClick = { xtreamDialog = true }, color = Color(0xFF28242A), shape = RoundedCornerShape(24.dp)) {
                 Text("XTREAM GİRİŞ", Modifier.padding(horizontal = 14.dp, vertical = 9.dp), color = Color(0xFFE6BD71), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+            Surface(onClick = { selectedType = "guide"; epgDialog = epgPrograms.isEmpty() }, color = Color(0xFF252B36), shape = RoundedCornerShape(24.dp)) {
+                Text("TV REHBERİ", Modifier.padding(horizontal = 14.dp, vertical = 9.dp), color = Color(0xFFB8C9FF), fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }
         if (selected != null) {
@@ -272,7 +285,29 @@ private fun IptvHome() {
                     }
                 } else {
                     item { Text(when (selectedType) { "series" -> "DİZİ KÜTÜPHANESİ"; "favorites" -> "FAVORİLERİM"; "recent" -> "SON İZLENENLER"; else -> "İÇERİKLER" }, Modifier.padding(horizontal = 22.dp), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black) }
-                    if (selectedType == "series") items(visibleSeries, key = { "series_" + it.id }) { series ->
+                    if (selectedType == "guide") {
+                        item {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(if (epgPrograms.isEmpty()) "Program rehberi için XMLTV bağlantısı ekleyin." else epgPrograms.size.toString() + " program yüklendi", Modifier.weight(1f), color = Color.LightGray, fontSize = 11.sp)
+                                TextButton(onClick = { epgDialog = true }) { Text("EPG AYARLA", color = Color(0xFFE66A70)) }
+                            }
+                        }
+                        items(liveItems, key = { "guide_" + it.id }) { channel ->
+                            val matched = epgPrograms.filter { program ->
+                                channel.tvgId?.equals(program.channelId, true) == true ||
+                                    (channel.tvgId.isNullOrBlank() && normalizeEpgName(channel.name) == normalizeEpgName(program.channelId))
+                            }
+                            val now = System.currentTimeMillis()
+                            val current = matched.firstOrNull { now >= it.startMillis && now < it.stopMillis }
+                            val next = matched.firstOrNull { it.startMillis >= now }
+                            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).background(Color(0xFF1B1B22), RoundedCornerShape(12.dp)).padding(13.dp)) {
+                                Text(channel.name, color = Color.White, fontWeight = FontWeight.Bold)
+                                Text(current?.let { formatEpgTime(it.startMillis) + "  " + it.title } ?: "Şu anda program bilgisi yok", color = Color(0xFFE6BD71), fontSize = 12.sp)
+                                Text(next?.let { "Sıradaki  " + formatEpgTime(it.startMillis) + "  " + it.title } ?: "Sonraki program bilgisi yok", color = Color.LightGray, fontSize = 11.sp)
+                                if (current != null && current.description.isNotBlank()) Text(current.description, color = Color.Gray, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    } else if (selectedType == "series") items(visibleSeries, key = { "series_" + it.id }) { series ->
                         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).background(Color(0xFF1B1B22), RoundedCornerShape(12.dp)).clickable {
                             selectedSeries = series; loadingSeries = true
                             scope.launch {
@@ -299,9 +334,9 @@ private fun IptvHome() {
             }
         }
         Row(Modifier.fillMaxWidth().background(Color(0xFF111116)).padding(vertical = 9.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-            listOf("all" to "Keşfet", "live" to "Canlı", "movie" to "Filmler", "series" to "Diziler", "favorites" to "Favoriler", "recent" to "Geçmiş").forEach { pair ->
+            listOf("all" to "Keşfet", "live" to "Canlı", "movie" to "Filmler", "series" to "Diziler", "favorites" to "Favoriler", "recent" to "Geçmiş", "guide" to "Rehber").forEach { pair ->
                 Column(Modifier.weight(1f).clickable { selectedType = pair.first }.padding(3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(when (pair.first) { "live" -> Icons.Default.LiveTv; "movie" -> Icons.Default.Movie; "series" -> Icons.Default.VideoLibrary; "favorites" -> Icons.Default.Star; "recent" -> Icons.Default.History; else -> Icons.Default.Home }, pair.second, tint = if (selectedType == pair.first) Color(0xFFE50914) else Color(0xFF85858F), modifier = Modifier.size(21.dp))
+                    Icon(when (pair.first) { "live" -> Icons.Default.LiveTv; "movie" -> Icons.Default.Movie; "series" -> Icons.Default.VideoLibrary; "favorites" -> Icons.Default.Star; "recent" -> Icons.Default.History; "guide" -> Icons.Default.List; else -> Icons.Default.Home }, pair.second, tint = if (selectedType == pair.first) Color(0xFFE50914) else Color(0xFF85858F), modifier = Modifier.size(21.dp))
                     Text(pair.second, color = if (selectedType == pair.first) Color.White else Color(0xFF85858F), fontSize = 9.sp, maxLines = 1)
                 }
             }
