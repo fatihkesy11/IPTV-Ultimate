@@ -165,6 +165,7 @@ private fun IptvHome() {
 
     LaunchedEffect(activeProfileId) {
         val savedEpgUrl = preferencesEpgUrl(context, activeProfileId)
+        if (savedEpgUrl.isNotBlank()) preferencesEpgSave(context, activeProfileId, savedEpgUrl)
         epgUrl = savedEpgUrl
         epgPrograms = emptyList()
         if (savedEpgUrl.isNotBlank()) {
