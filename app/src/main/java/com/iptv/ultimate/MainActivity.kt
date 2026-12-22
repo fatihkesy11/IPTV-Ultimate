@@ -374,6 +374,19 @@ private fun IptvHome() {
                     if (liveItems.isNotEmpty()) item {
                         PremiumRail("Canlı Yayınlar", "ŞİMDİ İZLE", liveItems.take(16), playChannel)
                     }
+                    if (seriesItems.isNotEmpty()) item {
+                        PremiumSeriesRail("Diziler", "DİZİ ARŞİVİ", seriesItems.take(18)) { series ->
+                            selectedSeries = series
+                            seriesEpisodes = emptyList()
+                            loadingSeries = true
+                            scope.launch {
+                                runCatching { withContext(Dispatchers.IO) { xtreamRepository.loadSeriesEpisodes(series) } }
+                                    .onSuccess { seriesEpisodes = it }
+                                    .onFailure { status = it.message ?: "Dizi bölümleri yüklenemedi." }
+                                loadingSeries = false
+                            }
+                        }
+                    }
                     if (channels.isEmpty() && seriesItems.isEmpty()) item {
                         Text("İçeriklerin görünmesi için bir M3U listesi ekle veya Xtream hesabınla giriş yap.", Modifier.padding(horizontal = 22.dp), color = Color(0xFF9AAAC8), fontSize = 13.sp)
                     }
@@ -444,16 +457,16 @@ private fun IptvHome() {
                             }
                         }
                     } else if (selectedType == "series") items(visibleSeries, key = { "series_" + it.id }) { series ->
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).background(Color(0xFF1B1B22), RoundedCornerShape(12.dp)).clickable {
-                            selectedSeries = series; loadingSeries = true
+                        SeriesLibraryRow(series) {
+                            selectedSeries = series
+                            seriesEpisodes = emptyList()
+                            loadingSeries = true
                             scope.launch {
-                                runCatching { withContext(Dispatchers.IO) { xtreamRepository.loadSeriesEpisodes(series) } }.onSuccess { seriesEpisodes = it }
+                                runCatching { withContext(Dispatchers.IO) { xtreamRepository.loadSeriesEpisodes(series) } }
+                                    .onSuccess { seriesEpisodes = it }
+                                    .onFailure { status = it.message ?: "Dizi bölümleri yüklenemedi." }
                                 loadingSeries = false
                             }
-                        }.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(52.dp).background(Color(0xFF51202B), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) { Text(series.name.take(1), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black) }
-                            Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Text(series.name, color = Color.White, fontWeight = FontWeight.Bold); Text(series.category, color = Color.Gray, fontSize = 12.sp) }
-                            Icon(Icons.Default.PlayArrow, null, tint = Color(0xFF8065FF))
                         }
                     } else items(visibleChannels, key = { it.id }) { channel ->
                         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).background(Color(0xFF1B1B22), RoundedCornerShape(12.dp)).clickable { playChannel(channel) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -474,7 +487,10 @@ private fun IptvHome() {
         }
         Row(Modifier.fillMaxWidth().background(Color(0xFF0B1428)).padding(vertical = 9.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             listOf("all" to "Ana Sayfa", "live" to "Canlı TV", "movie" to "Filmler", "series" to "Diziler", "guide" to "Rehber").forEach { pair ->
-                Column(Modifier.weight(1f).clickable { selectedType = pair.first }.padding(3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                var navFocused by remember { mutableStateOf(false) }
+                Column(Modifier.weight(1f).onFocusChanged { navFocused = it.isFocused }.focusable()
+                    .border(if (navFocused) 1.dp else 0.dp, if (navFocused) Violet else Color.Transparent, RoundedCornerShape(8.dp))
+                    .clickable { selectedType = pair.first }.padding(3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(when (pair.first) { "live" -> Icons.Default.LiveTv; "movie" -> Icons.Default.Movie; "series" -> Icons.Default.VideoLibrary; "guide" -> Icons.Default.List; else -> Icons.Default.Home }, pair.second, tint = if (selectedType == pair.first) Violet else Color(0xFF8798B8), modifier = Modifier.size(21.dp))
                     Text(pair.second, color = if (selectedType == pair.first) Color.White else Color(0xFF8798B8), fontSize = 10.sp, maxLines = 1)
                 }
@@ -545,10 +561,7 @@ private fun IptvHome() {
                         items(seriesEpisodes, key = { it.id }) { episode ->
                             TextButton(
                                 onClick = {
-                                    selected = episode
-                                    player.setMediaItem(MediaItem.fromUri(Uri.parse(episode.url)))
-                                    player.prepare()
-                                    player.play()
+                                    playChannel(episode)
                                     selectedSeries = null
                                 },
                                 modifier = Modifier.fillMaxWidth()
@@ -875,6 +888,85 @@ private fun PremiumPoster(title: String, subtitle: String, tag: String, imageUrl
         Column(Modifier.padding(horizontal = 10.dp, vertical = 9.dp)) {
             Text(title, color = Color.White, fontSize = if (tvLayout) 16.sp else 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(subtitle, color = Color(0xFF9AAAC8), fontSize = if (tvLayout) 13.sp else 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+
+@Composable
+private fun PremiumSeriesRail(
+    title: String,
+    eyebrow: String,
+    series: List<SeriesItem>,
+    onOpen: (SeriesItem) -> Unit
+) {
+    val screenWidth = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+    val tvLayout = screenWidth >= 600
+    Column {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text(eyebrow, color = Color(0xFFB9C7E4), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        }
+        LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(series, key = { "series_poster_" + it.id }) { item ->
+                SeriesPoster(item, tvLayout, onOpen)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeriesLibraryRow(series: SeriesItem, onOpen: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp)
+            .onFocusChanged { focused = it.isFocused }.focusable()
+            .border(if (focused) 2.dp else 1.dp, if (focused) Violet else Color(0xFF293957), RoundedCornerShape(14.dp))
+            .background(Color(0xFF141F36), RoundedCornerShape(14.dp))
+            .clickable(onClick = onOpen).padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(width = 76.dp, height = 92.dp).background(Color(0xFF202D4C), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) {
+            if (!series.cover.isNullOrBlank()) {
+                AsyncImage(model = series.cover, contentDescription = series.name, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            } else {
+                Text(series.name.take(1).uppercase(), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black)
+            }
+        }
+        Spacer(Modifier.width(13.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(series.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(series.category, color = Color(0xFF9AAAC8), fontSize = 12.sp)
+            Text("BÖLÜMLERİ GÖR  ›", color = Color(0xFFB9A8FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun SeriesPoster(series: SeriesItem, tvLayout: Boolean, onOpen: (SeriesItem) -> Unit) {
+    val width = if (tvLayout) 176.dp else 148.dp
+    val height = if (tvLayout) 218.dp else 184.dp
+    var focused by remember { mutableStateOf(false) }
+    Column(
+        Modifier.width(width).onFocusChanged { focused = it.isFocused }.focusable()
+            .border(if (focused) 2.dp else 1.dp, if (focused) Violet else Color(0xFF293957), RoundedCornerShape(13.dp))
+            .background(Color(0xFF141F36), RoundedCornerShape(13.dp))
+            .clickable { onOpen(series) }
+    ) {
+        Box(Modifier.fillMaxWidth().height(height).background(Color(0xFF202D4C), RoundedCornerShape(topStart = 13.dp, topEnd = 13.dp)), contentAlignment = Alignment.Center) {
+            if (!series.cover.isNullOrBlank()) {
+                AsyncImage(model = series.cover, contentDescription = series.name, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            } else {
+                Text(series.name.take(1).uppercase(), color = Color(0x55FFFFFF), fontSize = 82.sp, fontWeight = FontWeight.Black)
+            }
+            Surface(Modifier.align(Alignment.TopStart).padding(8.dp), color = Color(0xFF8065FF), shape = RoundedCornerShape(4.dp)) {
+                Text("DİZİ", Modifier.padding(horizontal = 7.dp, vertical = 4.dp), color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black)
+            }
+            Icon(Icons.Default.PlayArrow, null, Modifier.align(Alignment.BottomEnd).padding(8.dp).size(26.dp), tint = Color.White)
+        }
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 9.dp)) {
+            Text(series.name, color = Color.White, fontSize = if (tvLayout) 16.sp else 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(series.category, color = Color(0xFF9AAAC8), fontSize = if (tvLayout) 13.sp else 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
