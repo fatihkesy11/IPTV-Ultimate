@@ -63,7 +63,7 @@ class XmlTvRepository {
                     "channel" -> currentChannelId = parser.getAttributeValue(null, "id").orEmpty()
                     "display-name" -> if (currentChannelId.isNotBlank()) {
                         val displayName = parser.nextText().trim()
-                        if (displayName.isNotBlank()) channelNames.putIfAbsent(currentChannelId, displayName)
+                        if (displayName.isNotBlank() && !channelNames.containsKey(currentChannelId)) channelNames[currentChannelId] = displayName
                     }
                     "programme" -> {
                         channelId = parser.getAttributeValue(null, "channel").orEmpty()
