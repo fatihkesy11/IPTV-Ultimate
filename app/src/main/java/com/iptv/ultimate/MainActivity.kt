@@ -300,9 +300,25 @@ private fun IptvHome() {
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 if (selectedType == "all" && search.isBlank()) {
                     item {
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            Text("Hoş geldin", color = Color(0xFF9AAAC8), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Ne izlemek istersin?", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Black)
+                        val activeProfile = profiles.firstOrNull { it.id == activeProfileId }
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp).background(Brush.linearGradient(listOf(Color(0xFF392B70), Color(0xFF1A2A4A), Color(0xFF101A30))), RoundedCornerShape(22.dp)).border(1.dp, Color(0xFF6554A8), RoundedCornerShape(22.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Surface(color = Color(0xFF8065FF), shape = RoundedCornerShape(6.dp)) { Text("IPTV ULTIMATE", Modifier.padding(horizontal = 9.dp, vertical = 5.dp), color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp) }
+                                Spacer(Modifier.weight(1f))
+                                Text(if (activeProfile != null) "BAĞLI PROFİL" else "HOŞ GELDİN", color = Color(0xFFD4CCFF), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                            }
+                            Text(if (activeProfile != null) "Eğlenceye kaldığın yerden devam et." else "Tüm eğlence tek yerde.", color = Color.White, fontSize = 25.sp, lineHeight = 30.sp, fontWeight = FontWeight.Black)
+                            Text(if (activeProfile != null) activeProfile.name + " • " + channels.size + " içerik hazır" else "Canlı yayınlarını, filmlerini ve dizilerini tek ekrandan keşfet.", color = Color(0xFFC0C9E0), fontSize = 12.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Button(onClick = { selectedType = if (liveItems.isNotEmpty()) "live" else "movie" }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8065FF)), shape = RoundedCornerShape(10.dp)) { Icon(Icons.Default.PlayArrow, null, Modifier.size(18.dp)); Spacer(Modifier.width(5.dp)); Text("ŞİMDİ KEŞFET", fontWeight = FontWeight.Bold, fontSize = 11.sp) }
+                                OutlinedButton(onClick = { if (activeProfile == null) addDialog = true else manageDialog = true }, shape = RoundedCornerShape(10.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF9B8BE0))) { Text(if (activeProfile == null) "LİSTE EKLE" else "PROFİLLER", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) { Text("● " + liveItems.size + " CANLI", color = Color(0xFFD7D0FF), fontSize = 10.sp, fontWeight = FontWeight.Bold); Text("● " + movieItems.size + " FİLM", color = Color(0xFFD7D0FF), fontSize = 10.sp, fontWeight = FontWeight.Bold); Text("● " + seriesItems.size + " DİZİ", color = Color(0xFFD7D0FF), fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                        }
+                    }
+                    item {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text("KATEGORİLER", color = Color(0xFF9AAAC8), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 HomeSectionCard("CANLI TV", "Canlı yayınlar", liveItems.size.toString() + " kanal", Icons.Default.LiveTv, Modifier.weight(1f)) { selectedType = "live" }
                                 HomeSectionCard("FİLMLER", "Film arşivi", movieItems.size.toString() + " film", Icons.Default.Movie, Modifier.weight(1f)) { selectedType = "movie" }
@@ -758,7 +774,7 @@ private fun LiveTvBrowser(
                     )
                 }
             }
-            LazyColumn(Modifier.fillMaxWidth().height(620.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            LazyColumn(Modifier.fillMaxWidth().height(if (screenWidth < 600) 460.dp else 620.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 items(channels, key = { it.id }) { channel ->
                     LiveChannelRow(channel, channel.id in favoriteIds, epgPrograms, onPlay, onFavorite)
                 }
