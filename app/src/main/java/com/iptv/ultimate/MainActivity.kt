@@ -56,7 +56,7 @@ import kotlinx.coroutines.withContext
 private val Background = Color(0xFF090B12)
 private val SurfaceDark = Color(0xFF171B29)
 private val Violet = Color(0xFF8065FF)
-private data class PlaylistProfile(val id: String, val name: String, val url: String)
+private data class PlaylistProfile(val id: String, val name: String, val url: String = "", val type: String = "m3u", val server: String = "", val username: String = "", val encryptedPassword: String = "")
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -98,6 +98,7 @@ private fun IptvHome() {
     var xtreamServer by remember { mutableStateOf("") }
     var xtreamUsername by remember { mutableStateOf("") }
     var xtreamPassword by remember { mutableStateOf("") }
+    var xtreamProfileName by remember { mutableStateOf("") }
     val preferences = remember {
         context.getSharedPreferences("iptv_ultimate", Context.MODE_PRIVATE)
     }
@@ -112,7 +113,7 @@ private fun IptvHome() {
         val loaded = mutableListOf<PlaylistProfile>()
         if (!json.isNullOrBlank()) runCatching {
             val array = org.json.JSONArray(json)
-            for (i in 0 until array.length()) { val item = array.getJSONObject(i); loaded += PlaylistProfile(item.getString("id"), item.getString("name"), item.getString("url")) }
+            for (i in 0 until array.length()) { val item = array.getJSONObject(i); loaded += PlaylistProfile(item.getString("id"), item.getString("name"), item.optString("url"), item.optString("type", "m3u"), item.optString("server"), item.optString("username"), item.optString("encryptedPassword")) }
         }
         if (loaded.isEmpty()) {
             preferences.getStringSet("playlists", emptySet()).orEmpty().sorted().forEachIndexed { index, oldUrl -> loaded += PlaylistProfile("legacy_$index", "Liste ${index + 1}", oldUrl) }
@@ -123,7 +124,15 @@ private fun IptvHome() {
         activeProfileId = loaded.firstOrNull { it.id == savedActive }?.id ?: loaded.firstOrNull()?.id.orEmpty()
         loaded.firstOrNull { it.id == activeProfileId }?.let { active ->
             loading = true; status = "${active.name} yükleniyor…"
-            runCatching { repository.load(active.url) }.onSuccess { channels = it; status = "${active.name}: ${it.size} içerik yüklendi." }.onFailure { status = it.message ?: "Profil yüklenemedi." }
+            runCatching {
+                if (active.type == "xtream") {
+                    val password = ProfilePasswordVault.decrypt(active.encryptedPassword)
+                    withContext(Dispatchers.IO) { xtreamRepository.login(active.server, active.username, password) }
+                } else null
+            }.onSuccess { result ->
+                if (active.type == "xtream" && result != null) { channels = result.channels; seriesItems = result.series; status = "${active.name}: ${result.channels.size} içerik yüklendi." }
+                else runCatching { repository.load(active.url) }.onSuccess { channels = it; seriesItems = emptyList(); status = "${active.name}: ${it.size} içerik yüklendi." }.onFailure { status = it.message ?: "Profil yüklenemedi." }
+            }.onFailure { status = it.message ?: "Profil yüklenemedi." }
             loading = false
         }
     }
@@ -298,7 +307,14 @@ private fun IptvHome() {
                                 activeProfileId = profile.id; preferences.edit().putString("active_profile_id", profile.id).apply()
                                 scope.launch {
                                     loading = true; status = "${profile.name} yükleniyor…"
-                                    runCatching { repository.load(profile.url) }.onSuccess { channels = it; seriesItems = emptyList(); selectedType = "all"; status = "${profile.name}: ${it.size} içerik yüklendi."; manageDialog = false }.onFailure { status = it.message ?: "Profil yüklenemedi." }
+                                    runCatching {
+                                        if (profile.type == "xtream") withContext(Dispatchers.IO) { xtreamRepository.login(profile.server, profile.username, ProfilePasswordVault.decrypt(profile.encryptedPassword)) }
+                                        else null
+                                    }.onSuccess { result ->
+                                        if (profile.type == "xtream" && result != null) { channels = result.channels; seriesItems = result.series; status = "${profile.name}: ${result.channels.size} içerik yüklendi." }
+                                        else runCatching { repository.load(profile.url) }.onSuccess { channels = it; seriesItems = emptyList(); status = "${profile.name}: ${it.size} içerik yüklendi." }.onFailure { status = it.message ?: "Profil yüklenemedi." }
+                                        selectedType = "all"; manageDialog = false
+                                    }.onFailure { status = it.message ?: "Profil yüklenemedi." }
                                     loading = false
                                 }
                             }) { Text("SEÇ") }
@@ -311,7 +327,8 @@ private fun IptvHome() {
                                         loading = true
                                         val next = remaining.firstOrNull()
                                         if (next == null) { channels = emptyList(); status = "Aktif profil silindi." }
-                                        else runCatching { repository.load(next.url) }.onSuccess { channels = it; status = "${next.name} yüklendi." }.onFailure { channels = emptyList(); status = it.message ?: "Profil yüklenemedi." }
+                                        else if (next.type == "xtream") runCatching { withContext(Dispatchers.IO) { xtreamRepository.login(next.server, next.username, ProfilePasswordVault.decrypt(next.encryptedPassword)) } }.onSuccess { channels = it.channels; seriesItems = it.series; status = "${next.name} yüklendi." }.onFailure { channels = emptyList(); seriesItems = emptyList(); status = it.message ?: "Profil yüklenemedi." }
+                                        else runCatching { repository.load(next.url) }.onSuccess { channels = it; seriesItems = emptyList(); status = "${next.name} yüklendi." }.onFailure { channels = emptyList(); status = it.message ?: "Profil yüklenemedi." }
                                         loading = false
                                     }
                                 }
@@ -360,6 +377,7 @@ private fun IptvHome() {
             title = { Text("Xtream Codes ile giriş") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = xtreamProfileName, onValueChange = { xtreamProfileName = it }, label = { Text("Profil adı (ör. Spor, Aile)") }, singleLine = true)
                     OutlinedTextField(value = xtreamServer, onValueChange = { xtreamServer = it }, label = { Text("Sunucu adresi (http://...)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
                     OutlinedTextField(value = xtreamUsername, onValueChange = { xtreamUsername = it }, label = { Text("Kullanıcı adı") }, singleLine = true)
                     OutlinedTextField(value = xtreamPassword, onValueChange = { xtreamPassword = it }, label = { Text("Şifre") }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
@@ -373,10 +391,17 @@ private fun IptvHome() {
                         status = "Xtream hesabı doğrulanıyor…"
                         runCatching { withContext(Dispatchers.IO) { xtreamRepository.login(xtreamServer.trim(), xtreamUsername.trim(), xtreamPassword) } }
                             .onSuccess { result ->
+                                val displayName = xtreamProfileName.trim().ifBlank { xtreamUsername.trim() }
+                                val profile = PlaylistProfile(java.util.UUID.randomUUID().toString(), displayName, type = "xtream", server = xtreamServer.trim().trimEnd('/'), username = xtreamUsername.trim(), encryptedPassword = ProfilePasswordVault.encrypt(xtreamPassword))
+                                val updated = profiles.filterNot { it.type == "xtream" && it.server == profile.server && it.username == profile.username } + profile
+                                profiles = updated
+                                preferences.edit().putString("playlist_profiles", profilesToJson(updated)).putString("active_profile_id", profile.id).apply()
+                                activeProfileId = profile.id
                                 channels = result.channels
                                 seriesItems = result.series
-                                status = "Xtream: ${result.accountStatus}. ${result.channels.count { it.mediaType == "live" }} canlı, ${result.channels.count { it.mediaType == "movie" }} film ve ${result.series.size} dizi yüklendi."
+                                status = "$displayName: ${result.channels.count { it.mediaType == "live" }} canlı, ${result.channels.count { it.mediaType == "movie" }} film ve ${result.series.size} dizi yüklendi."
                                 xtreamPassword = ""
+                                xtreamProfileName = ""
                                 xtreamDialog = false
                             }
                             .onFailure { status = it.message ?: "Xtream giriş işlemi başarısız." }
@@ -423,7 +448,7 @@ private fun IptvHome() {
 
 private fun profilesToJson(profiles: List<PlaylistProfile>): String {
     val array = org.json.JSONArray()
-    profiles.forEach { array.put(org.json.JSONObject().put("id", it.id).put("name", it.name).put("url", it.url)) }
+    profiles.forEach { profile -> array.put(org.json.JSONObject().put("id", profile.id).put("name", profile.name).put("url", profile.url).put("type", profile.type).put("server", profile.server).put("username", profile.username).put("encryptedPassword", profile.encryptedPassword)) }
     return array.toString()
 }
 
