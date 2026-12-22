@@ -32,7 +32,10 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.iptv.ultimate.data.Channel
 import com.iptv.ultimate.data.PlaylistRepository
+import com.iptv.ultimate.data.XtreamRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val Background = Color(0xFF090B12)
 private val SurfaceDark = Color(0xFF171B29)
@@ -54,6 +57,7 @@ private fun IptvHome() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val repository = remember { PlaylistRepository() }
+    val xtreamRepository = remember { XtreamRepository() }
     val player = remember { ExoPlayer.Builder(context).build() }
     DisposableEffect(Unit) { onDispose { player.release() } }
 
@@ -64,6 +68,10 @@ private fun IptvHome() {
     var status by remember { mutableStateOf("M3U bağlantınızı ekleyerek başlayın.") }
     var loading by remember { mutableStateOf(false) }
     var addDialog by remember { mutableStateOf(false) }
+    var xtreamDialog by remember { mutableStateOf(false) }
+    var xtreamServer by remember { mutableStateOf("") }
+    var xtreamUsername by remember { mutableStateOf("") }
+    var xtreamPassword by remember { mutableStateOf("") }
     val preferences = remember {
         context.getSharedPreferences("iptv_ultimate", Context.MODE_PRIVATE)
     }
@@ -94,7 +102,9 @@ private fun IptvHome() {
                 Text("IPTV ULTIMATE", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black)
                 Text("Tüm yayınların tek yerde", color = Color.LightGray, fontSize = 12.sp)
             }
-            FilledTonalIconButton(onClick = { addDialog = true }) { Icon(Icons.Default.Add, "Liste ekle") }
+            FilledTonalIconButton(onClick = { addDialog = true }) { Icon(Icons.Default.Add, "M3U listesi ekle") }
+            Spacer(Modifier.width(6.dp))
+            TextButton(onClick = { xtreamDialog = true }) { Text("XTREAM") }
         }
         Spacer(Modifier.height(16.dp))
         if (selected != null) {
@@ -146,6 +156,38 @@ private fun IptvHome() {
         }
     }
 
+    if (xtreamDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!loading) xtreamDialog = false },
+            title = { Text("Xtream Codes ile giriş") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = xtreamServer, onValueChange = { xtreamServer = it }, label = { Text("Sunucu adresi (http://...)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+                    OutlinedTextField(value = xtreamUsername, onValueChange = { xtreamUsername = it }, label = { Text("Kullanıcı adı") }, singleLine = true)
+                    OutlinedTextField(value = xtreamPassword, onValueChange = { xtreamPassword = it }, label = { Text("Şifre") }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+                    Text(status, color = Color.LightGray, fontSize = 12.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !loading, onClick = {
+                    scope.launch {
+                        loading = true
+                        status = "Xtream hesabı doğrulanıyor…"
+                        runCatching { withContext(Dispatchers.IO) { xtreamRepository.login(xtreamServer.trim(), xtreamUsername.trim(), xtreamPassword) } }
+                            .onSuccess { result ->
+                                channels = (channels + result.channels).distinctBy { it.url }
+                                status = "Xtream: ${result.accountStatus}. ${result.channels.size} canlı kanal yüklendi."
+                                xtreamPassword = ""
+                                xtreamDialog = false
+                            }
+                            .onFailure { status = it.message ?: "Xtream giriş işlemi başarısız." }
+                        loading = false
+                    }
+                }) { if (loading) CircularProgressIndicator(Modifier.size(18.dp)) else Text("GİRİŞ YAP") }
+            },
+            dismissButton = { TextButton(enabled = !loading, onClick = { xtreamDialog = false }) { Text("İPTAL") } }
+        )
+    }
     if (addDialog) {
         AlertDialog(
             onDismissRequest = { if (!loading) addDialog = false },
