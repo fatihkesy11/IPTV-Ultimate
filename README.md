@@ -6,6 +6,9 @@ Kotlin + Jetpack Compose ile geliştirilen, telefon ve Android TV odaklı Türk�
 
 - M3U / M3U8 bağlantılarını ayrı isimli profiller olarak ekleme, seçme ve silme
 - Xtream Codes hesaplarını ayrı profiller olarak kaydetme ve hesaplar arasında geçiş
+- Profil bazında favoriler ve son izlenenler
+- XMLTV EPG adresini kaydetme, program rehberini yükleme ve M3U tvg-id / kanal adıyla eşleştirme
+- Uygulama açılışında kayıtlı EPG kaynağını yeniden yükleme
 - Xtream kullanıcı adı ve parolasını Android Keystore tabanlı AES-GCM şifrelemesiyle cihazda saklama
 - Xtream canlı TV, film ve dizi katalogları
 - Dizi bölümlerini yükleme ve oynatma
@@ -30,7 +33,7 @@ Projeyi Android Studio ile açıp Gradle senkronizasyonu yaptıktan sonra `app` 
 
 ## Yol haritası
 
-- XMLTV EPG içe aktarma, kanal eşleştirme ve TV rehberi
+- XMLTV EPG için kanal logosu ve program zaman çizelgesi iyileştirmeleri
 - Favoriler ve son izlenenler
 - Gerçek kanal logoları ve VOD afişleri / içerik detayları
 - Telefon ve Android TV için uyarlanmış gezinme ve D-pad odak akışı
