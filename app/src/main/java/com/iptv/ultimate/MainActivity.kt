@@ -205,9 +205,10 @@ private fun IptvHome() {
     }
     val liveItems = channels.filter { it.mediaType == "live" }
     val movieItems = channels.filter { it.mediaType == "movie" }
+    val episodeItems = channels.filter { it.mediaType == "episode" }
     val recentItems = recentIds.mapNotNull { id -> channels.firstOrNull { it.id == id } }
     val favoriteItems = channels.filter { it.id in favoriteIds }
-    val visibleChannels = channels.filter { (selectedType == "all" || (selectedType == "favorites" && it.id in favoriteIds) || (selectedType == "recent" && it.id in recentIds) || it.mediaType == selectedType) && (it.name.contains(search, true) || it.group.contains(search, true)) }.sortedBy { if (selectedType == "recent") recentIds.indexOf(it.id).let { index -> if (index < 0) Int.MAX_VALUE else index } else 0 }
+    val visibleChannels = channels.filter { (selectedType == "all" || (selectedType == "favorites" && it.id in favoriteIds) || (selectedType == "recent" && it.id in recentIds) || (selectedType == "series" && it.mediaType == "episode") || it.mediaType == selectedType) && (it.name.contains(search, true) || it.group.contains(search, true)) }.sortedBy { if (selectedType == "recent") recentIds.indexOf(it.id).let { index -> if (index < 0) Int.MAX_VALUE else index } else 0 }
     val visibleSeries = seriesItems.filter { it.name.contains(search, true) || it.category.contains(search, true) }
 
     Column(Modifier.fillMaxSize().background(Color(0xFF080D1B))) {
@@ -315,7 +316,7 @@ private fun IptvHome() {
                                 Button(onClick = { selectedType = if (liveItems.isNotEmpty()) "live" else "movie" }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8065FF)), shape = RoundedCornerShape(10.dp)) { Icon(Icons.Default.PlayArrow, null, Modifier.size(18.dp)); Spacer(Modifier.width(5.dp)); Text("ŞİMDİ KEŞFET", fontWeight = FontWeight.Bold, fontSize = 11.sp) }
                                 OutlinedButton(onClick = { if (activeProfile == null) addDialog = true else manageDialog = true }, shape = RoundedCornerShape(10.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF9B8BE0))) { Text(if (activeProfile == null) "LİSTE EKLE" else "PROFİLLER", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) { Text("● " + liveItems.size + " CANLI", color = Color(0xFFD7D0FF), fontSize = 10.sp, fontWeight = FontWeight.Bold); Text("● " + movieItems.size + " FİLM", color = Color(0xFFD7D0FF), fontSize = 10.sp, fontWeight = FontWeight.Bold); Text("● " + seriesItems.size + " DİZİ", color = Color(0xFFD7D0FF), fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) { Text("● " + liveItems.size + " CANLI", color = Color(0xFFD7D0FF), fontSize = 10.sp, fontWeight = FontWeight.Bold); Text("● " + movieItems.size + " FİLM", color = Color(0xFFD7D0FF), fontSize = 10.sp, fontWeight = FontWeight.Bold); Text("● " + (seriesItems.size + episodeItems.size) + " DİZİ", color = Color(0xFFD7D0FF), fontSize = 10.sp, fontWeight = FontWeight.Bold) }
                         }
                     }
                     item {
@@ -326,7 +327,7 @@ private fun IptvHome() {
                                 HomeSectionCard("FİLMLER", "Film arşivi", movieItems.size.toString() + " film", Icons.Default.Movie, Modifier.weight(1f)) { selectedType = "movie" }
                             }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                HomeSectionCard("DİZİLER", "Dizi arşivi", seriesItems.size.toString() + " dizi", Icons.Default.VideoLibrary, Modifier.weight(1f)) { selectedType = "series" }
+                                HomeSectionCard("DİZİLER", "Dizi arşivi", (seriesItems.size + episodeItems.size).toString() + " dizi/bölüm", Icons.Default.VideoLibrary, Modifier.weight(1f)) { selectedType = "series" }
                                 HomeSectionCard("TV REHBERİ", "Program akışı", if (epgPrograms.isEmpty()) "EPG ayarla" else epgPrograms.size.toString() + " program", Icons.Default.List, Modifier.weight(1f)) { selectedType = "guide"; if (epgPrograms.isEmpty()) epgDialog = true }
                             }
                         }
@@ -877,7 +878,7 @@ private fun PremiumRail(title: String, eyebrow: String, channels: List<Channel>,
             Text(eyebrow, color = Color(0xFFB9C7E4), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         }
         LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(channels, key = { it.id }) { channel -> PremiumPoster(channel.name, channel.group, if (channel.mediaType == "movie") "FİLM" else "CANLI", channel.logo) { onPlay(channel) } }
+            items(channels, key = { it.id }) { channel -> PremiumPoster(channel.name, channel.group, when (channel.mediaType) { "movie" -> "FİLM"; "episode" -> "BÖLÜM"; else -> "CANLI" }, channel.logo) { onPlay(channel) } }
         }
     }
 }
