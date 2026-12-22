@@ -80,14 +80,14 @@ class XtreamRepository {
                 mediaType = "movie"
             )
         }
-        val seriesCategoriesJson = getArray("\$baseUrl/player_api.php?\$query&action=get_series_categories")
+        val seriesCategoriesJson = getArray("$baseUrl/player_api.php?$query&action=get_series_categories")
         val seriesCategories = mutableMapOf<String, String>()
         for (i in 0 until seriesCategoriesJson.length()) {
             val item = seriesCategoriesJson.optJSONObject(i) ?: continue
             val id = item.optString("category_id")
             if (id.isNotBlank()) seriesCategories[id] = item.optString("category_name", "Diziler")
         }
-        val seriesJson = getArray("\$baseUrl/player_api.php?\$query&action=get_series")
+        val seriesJson = getArray("$baseUrl/player_api.php?$query&action=get_series")
         val series = mutableListOf<SeriesItem>()
         for (i in 0 until seriesJson.length()) {
             val item = seriesJson.optJSONObject(i) ?: continue
@@ -96,7 +96,7 @@ class XtreamRepository {
             val categoryId = item.optString("category_id")
             series += SeriesItem(
                 id = id,
-                name = item.optString("name", "Dizi \$id"),
+                name = item.optString("name", "Dizi $id"),
                 category = seriesCategories[categoryId] ?: "Diziler",
                 cover = item.optString("cover").takeIf { it.startsWith("http") },
                 server = baseUrl,
@@ -108,8 +108,8 @@ class XtreamRepository {
     }
 
     fun loadSeriesEpisodes(series: SeriesItem): List<Channel> {
-        val query = "username=\${encode(series.username)}&password=\${encode(series.password)}"
-        val info = getObject("\${series.server}/player_api.php?\$query&action=get_series_info&series_id=\${encode(series.id)}")
+        val query = "username=${encode(series.username)}&password=${encode(series.password)}"
+        val info = getObject("${series.server}/player_api.php?$query&action=get_series_info&series_id=${encode(series.id)}")
         val seasons = info.optJSONObject("episodes") ?: JSONObject()
         val episodes = mutableListOf<Channel>()
         val seasonKeys = seasons.keys()
@@ -122,11 +122,11 @@ class XtreamRepository {
                 if (episodeId.isBlank()) continue
                 val extension = item.optString("container_extension", "mp4").ifBlank { "mp4" }.removePrefix(".")
                 val episodeNumber = item.optString("episode_num", (i + 1).toString())
-                val episodeName = item.optString("title", "Bölüm \$episodeNumber")
+                val episodeName = item.optString("title", "Bölüm $episodeNumber")
                 episodes += Channel(
-                    id = "series_\${series.id}_\$episodeId",
-                    name = "S\$seasonKey • \$episodeName",
-                    url = "\${series.server}/series/\${encodePath(series.username)}/\${encodePath(series.password)}/\$episodeId.\$extension",
+                    id = "series_${series.id}_$episodeId",
+                    name = "S$seasonKey • $episodeName",
+                    url = "${series.server}/series/${encodePath(series.username)}/${encodePath(series.password)}/$episodeId.$extension",
                     group = series.name,
                     mediaType = "episode"
                 )
