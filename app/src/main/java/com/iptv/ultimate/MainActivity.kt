@@ -373,8 +373,8 @@ private fun IptvHome() {
                         status = "Xtream hesabı doğrulanıyor…"
                         runCatching { withContext(Dispatchers.IO) { xtreamRepository.login(xtreamServer.trim(), xtreamUsername.trim(), xtreamPassword) } }
                             .onSuccess { result ->
-                                channels = (channels + result.channels).distinctBy { it.url }
-                                seriesItems = (seriesItems + result.series).distinctBy { it.id }
+                                channels = result.channels
+                                seriesItems = result.series
                                 status = "Xtream: ${result.accountStatus}. ${result.channels.count { it.mediaType == "live" }} canlı, ${result.channels.count { it.mediaType == "movie" }} film ve ${result.series.size} dizi yüklendi."
                                 xtreamPassword = ""
                                 xtreamDialog = false
