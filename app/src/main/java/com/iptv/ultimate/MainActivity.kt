@@ -424,6 +424,38 @@ private fun IptvHome() {
         )
     }
 
+    if (epgDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!loadingEpg) epgDialog = false },
+            title = { Text("XMLTV program rehberi") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = epgUrl, onValueChange = { epgUrl = it }, label = { Text("XMLTV / EPG adresi") }, minLines = 2, maxLines = 3, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+                    Text("M3U içindeki tvg-id bilgileriyle eşleştirme yapılır; bulunamazsa kanal adı denenir.", color = Color.LightGray, fontSize = 11.sp)
+                    if (epgPrograms.isNotEmpty()) Text(epgPrograms.size.toString() + " program yüklü.", color = Color(0xFFE6BD71), fontSize = 11.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !loadingEpg, onClick = {
+                    scope.launch {
+                        loadingEpg = true
+                        runCatching {
+                            val clean = epgUrl.trim()
+                            val loaded = xmlTvRepository.load(clean)
+                            require(loaded.isNotEmpty()) { "XMLTV içinde program bulunamadı." }
+                            epgPrograms = loaded
+                            preferencesEpgSave(context, clean)
+                            status = loaded.size.toString() + " EPG programı yüklendi."
+                            epgDialog = false
+                        }.onFailure { status = it.message ?: "EPG yüklenemedi." }
+                        loadingEpg = false
+                    }
+                }) { if (loadingEpg) CircularProgressIndicator(Modifier.size(16.dp)) else Text("REHBERİ YÜKLE") }
+            },
+            dismissButton = { TextButton(enabled = !loadingEpg, onClick = { epgDialog = false }) { Text("İPTAL") } }
+        )
+    }
+
     if (xtreamDialog) {
         AlertDialog(
             onDismissRequest = { if (!loading) xtreamDialog = false },
@@ -498,6 +530,17 @@ private fun IptvHome() {
     }
 }
 
+
+private fun preferencesEpgUrl(context: Context): String =
+    context.getSharedPreferences("iptv_ultimate", Context.MODE_PRIVATE).getString("xmltv_url", "").orEmpty()
+
+private fun preferencesEpgSave(context: Context, address: String) {
+    context.getSharedPreferences("iptv_ultimate", Context.MODE_PRIVATE).edit().putString("xmltv_url", address).apply()
+}
+
+private fun normalizeEpgName(value: String): String = value.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() }
+
+private fun formatEpgTime(value: Long): String = SimpleDateFormat("HH:mm", Locale("tr", "TR")).format(Date(value))
 
 private fun profilesToJson(profiles: List<PlaylistProfile>): String {
     val array = org.json.JSONArray()
