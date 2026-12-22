@@ -1,6 +1,7 @@
 package com.iptv.ultimate.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class M3uParserTest {
@@ -31,5 +32,40 @@ class M3uParserTest {
         """.trimIndent()
 
         assertEquals(0, M3uParser.parse(input).size)
+    }
+
+    @Test
+    fun supportsBomExtgrpAndTvgNameFallback() {
+        val input = "\uFEFF#EXTM3U
+#EXTINF:-1 tvg-name="Alternatif Kanal" tvg-id="alt.channel"
+#EXTGRP:Belgesel
+https://example.com/one.ts
+#EXTINF:-1,İkinci Kanal
+https://example.com/two.ts
+"""
+        val channels = M3uParser.parse(input)
+
+        assertEquals(2, channels.size)
+        assertEquals("Alternatif Kanal", channels[0].name)
+        assertEquals("Belgesel", channels[0].group)
+        assertEquals("alt.channel", channels[0].tvgId)
+        assertEquals("İkinci Kanal", channels[1].name)
+        assertEquals("Diğer", channels[1].group)
+        assertNull(channels[1].logo)
+        assertNull(channels[1].tvgId)
+    }
+
+    @Test
+    fun parsesAttributesRegardlessOfAttributeOrder() {
+        val input = """
+            #EXTM3U
+            #EXTINF:-1 group-title="Spor" tvg-id="sport.1" tvg-logo="https://example.com/sport.png",Spor 1
+            https://example.com/sport.m3u8
+        """.trimIndent()
+
+        val channel = M3uParser.parse(input).single()
+        assertEquals("Spor", channel.group)
+        assertEquals("sport.1", channel.tvgId)
+        assertEquals("https://example.com/sport.png", channel.logo)
     }
 }
