@@ -102,6 +102,7 @@ private fun IptvHome() {
     var addDialog by remember { mutableStateOf(false) }
     var manageDialog by remember { mutableStateOf(false) }
     var profileName by remember { mutableStateOf("") }
+    var bulkUrls by remember { mutableStateOf("") }
     var profiles by remember { mutableStateOf(emptyList<PlaylistProfile>()) }
     var activeProfileId by remember { mutableStateOf("") }
     var favoriteIds by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -504,34 +505,58 @@ private fun IptvHome() {
         )
     }
     if (addDialog) {
-        AlertDialog(onDismissRequest = { if (!loading) addDialog = false }, title = { Text("Yeni yayın profili oluştur") },
+        AlertDialog(onDismissRequest = { if (!loading) addDialog = false }, title = { Text("Toplu M3U bağlantısı ekle") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(value = profileName, onValueChange = { profileName = it }, label = { Text("Profil adı (ör. Spor, Aile, Film)") }, singleLine = true)
-                    OutlinedTextField(value = url, onValueChange = { url = it }, label = { Text("Bu profile ait tek M3U bağlantısı") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri), minLines = 2, maxLines = 3)
-                    Text("Her bağlantı ayrı bir profil olarak saklanır. Profilleri karıştırmadan istediğini seçebilirsin.", color = Color.LightGray, fontSize = 11.sp)
+                    OutlinedTextField(value = profileName, onValueChange = { profileName = it }, label = { Text("Profil adı (isteğe bağlı)") }, singleLine = true)
+                    OutlinedTextField(value = bulkUrls, onValueChange = { bulkUrls = it }, label = { Text("M3U bağlantıları") }, placeholder = { Text("Her satıra bir bağlantı yapıştırın…") }, minLines = 5, maxLines = 8)
+                    Text("Birden fazla M3U adresini alt alta yapıştırabilirsin. Her adres ayrı profil olarak eklenir ve tek tek denenir; çalışan listeler içe aktarılır.", color = Color.LightGray, fontSize = 11.sp)
                     Text(status, color = Color.LightGray, fontSize = 12.sp)
                 }
             }, confirmButton = {
                 TextButton(enabled = !loading, onClick = {
                     scope.launch {
-                        loading = true; status = "Profil bağlantısı doğrulanıyor…"
-                        runCatching {
-                            val cleanUrl = url.trim()
-                            require(profileName.isNotBlank()) { "Profil adı girin." }
-                            require(cleanUrl.startsWith("http://") || cleanUrl.startsWith("https://")) { "Geçerli bir M3U bağlantısı girin." }
-                            require(!cleanUrl.contains("\n") && !cleanUrl.contains("\r") && !cleanUrl.contains(",") && !cleanUrl.contains(";")) { "Her profile yalnızca bir bağlantı ekleyin." }
-                            val imported = repository.load(cleanUrl)
-                            val profile = PlaylistProfile(java.util.UUID.randomUUID().toString(), profileName.trim(), cleanUrl)
-                            val updated = profiles + profile; profiles = updated
-                            preferences.edit().putString("playlist_profiles", profilesToJson(updated)).putString("active_profile_id", profile.id).apply()
-                            activeProfileId = profile.id; channels = imported; seriesItems = emptyList()
-                            status = "${profile.name}: ${imported.size} içerik yüklendi."
-                            profileName = ""; url = ""; addDialog = false
-                        }.onFailure { status = it.message ?: "Profil oluşturulamadı." }
+                        val links = bulkUrls.lines().map { it.trim() }.filter { it.isNotBlank() }.distinct()
+                        loading = true
+                        var importedCount = 0
+                        var failedCount = 0
+                        val updated = profiles.toMutableList()
+                        var lastImportedChannels = emptyList<Channel>()
+                        val errors = mutableListOf<String>()
+                        links.forEachIndexed { index, link ->
+                            status = "${index + 1}/${links.size} bağlantı kontrol ediliyor…"
+                            try {
+                                require(link.startsWith("http://") || link.startsWith("https://")) { "Geçersiz adres" }
+                                val imported = withContext(Dispatchers.IO) { repository.load(link) }
+                                require(imported.isNotEmpty()) { "Liste boş" }
+                                val baseName = profileName.trim().ifBlank { "Liste" }
+                                val displayName = if (links.size == 1 && profileName.isNotBlank()) baseName else "$baseName ${index + 1}"
+                                updated += PlaylistProfile(java.util.UUID.randomUUID().toString(), displayName, link)
+                                lastImportedChannels = imported
+                                importedCount++
+                            } catch (error: Exception) {
+                                failedCount++
+                                errors += "Bağlantı ${index + 1}: ${error.message ?: "yüklenemedi"}"
+                            }
+                        }
+                        if (importedCount > 0) {
+                            profiles = updated
+                            val active = updated.last()
+                            activeProfileId = active.id
+                            channels = lastImportedChannels
+                            seriesItems = emptyList()
+                            preferences.edit().putString("playlist_profiles", profilesToJson(updated)).putString("active_profile_id", active.id).apply()
+                            selectedType = "all"
+                            status = "$importedCount liste eklendi" + if (failedCount > 0) ", $failedCount bağlantı başarısız." else "."
+                            addDialog = false
+                            bulkUrls = ""
+                            profileName = ""
+                        } else {
+                            status = if (links.isEmpty()) "En az bir bağlantı girin." else "Hiçbir bağlantı içe aktarılamadı. " + errors.take(2).joinToString(" • ")
+                        }
                         loading = false
                     }
-                }) { if (loading) CircularProgressIndicator(Modifier.size(18.dp)) else Text("PROFİLİ OLUŞTUR") }
+                }) { if (loading) CircularProgressIndicator(Modifier.size(18.dp)) else Text("BAĞLANTILARI TEST ET VE EKLE") }
             }, dismissButton = { TextButton(enabled = !loading, onClick = { addDialog = false }) { Text("İPTAL") } })
     }
 }
