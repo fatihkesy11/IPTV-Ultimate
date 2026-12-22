@@ -37,6 +37,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -266,7 +268,7 @@ private fun IptvHome() {
                             Text("Diziler", Modifier.padding(start = 22.dp, bottom = 10.dp), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 items(seriesItems.take(20), key = { "s_" + it.id }) { series ->
-                                    PremiumPoster(series.name, series.category, "DİZİ") {
+                                    PremiumPoster(series.name, series.category, "DİZİ", series.cover) {
                                         selectedSeries = series; loadingSeries = true; seriesEpisodes = emptyList()
                                         scope.launch {
                                             runCatching { withContext(Dispatchers.IO) { xtreamRepository.loadSeriesEpisodes(series) } }
@@ -559,13 +561,13 @@ private fun PremiumRail(title: String, eyebrow: String, channels: List<Channel>,
             Text(eyebrow, color = Color(0xFFB5A1A3), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         }
         LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(channels, key = { it.id }) { channel -> PremiumPoster(channel.name, channel.group, if (channel.mediaType == "movie") "FİLM" else "CANLI") { onPlay(channel) } }
+            items(channels, key = { it.id }) { channel -> PremiumPoster(channel.name, channel.group, if (channel.mediaType == "movie") "FİLM" else "CANLI", channel.logo) { onPlay(channel) } }
         }
     }
 }
 
 @Composable
-private fun PremiumPoster(title: String, subtitle: String, tag: String, onClick: () -> Unit) {
+private fun PremiumPoster(title: String, subtitle: String, tag: String, imageUrl: String? = null, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Column(
         Modifier.width(132.dp).onFocusChanged { focused = it.isFocused }.focusable()
@@ -573,7 +575,11 @@ private fun PremiumPoster(title: String, subtitle: String, tag: String, onClick:
             .background(Color(0xFF1A1A22), RoundedCornerShape(12.dp)).clickable(onClick = onClick)
     ) {
         Box(Modifier.fillMaxWidth().height(164.dp).background(Brush.linearGradient(listOf(Color(0xFF70232D), Color(0xFF32212C), Color(0xFF171820))), RoundedCornerShape(topStart = 11.dp, topEnd = 11.dp))) {
-            Text(title.take(1).uppercase(), Modifier.align(Alignment.Center), color = Color(0x55FFFFFF), fontSize = 76.sp, fontWeight = FontWeight.Black)
+            if (!imageUrl.isNullOrBlank()) {
+                AsyncImage(model = imageUrl, contentDescription = title, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            } else {
+                Text(title.take(1).uppercase(), Modifier.align(Alignment.Center), color = Color(0x55FFFFFF), fontSize = 76.sp, fontWeight = FontWeight.Black)
+            }
             Surface(Modifier.align(Alignment.TopStart).padding(8.dp), color = Color(0xFFE50914), shape = RoundedCornerShape(4.dp)) {
                 Text(tag, Modifier.padding(horizontal = 7.dp, vertical = 4.dp), color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black)
             }
