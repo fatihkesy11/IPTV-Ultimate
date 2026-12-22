@@ -29,6 +29,8 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -94,6 +96,8 @@ private fun IptvHome() {
     var profileName by remember { mutableStateOf("") }
     var profiles by remember { mutableStateOf(emptyList<PlaylistProfile>()) }
     var activeProfileId by remember { mutableStateOf("") }
+    var favoriteIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var recentIds by remember { mutableStateOf<List<String>>(emptyList()) }
     var xtreamDialog by remember { mutableStateOf(false) }
     var xtreamServer by remember { mutableStateOf("") }
     var xtreamUsername by remember { mutableStateOf("") }
@@ -101,6 +105,13 @@ private fun IptvHome() {
     var xtreamProfileName by remember { mutableStateOf("") }
     val preferences = remember {
         context.getSharedPreferences("iptv_ultimate", Context.MODE_PRIVATE)
+    }
+
+    LaunchedEffect(activeProfileId) {
+        if (activeProfileId.isNotBlank()) {
+            favoriteIds = preferences.getStringSet("favorites_$activeProfileId", emptySet()).orEmpty().toSet()
+            recentIds = preferences.getString("recent_$activeProfileId", "").orEmpty().split("|").filter { it.isNotBlank() }.take(30)
+        } else { favoriteIds = emptySet(); recentIds = emptyList() }
     }
 
     BackHandler(enabled = selected != null) {
@@ -138,6 +149,8 @@ private fun IptvHome() {
     }
 
     val playChannel: (Channel) -> Unit = { channel ->
+        recentIds = (listOf(channel.id) + recentIds.filterNot { it == channel.id }).take(30)
+        if (activeProfileId.isNotBlank()) preferences.edit().putString("recent_$activeProfileId", recentIds.joinToString("|")).apply()
         selected = channel
         player.setMediaItem(MediaItem.fromUri(Uri.parse(channel.url)))
         player.prepare()
@@ -145,7 +158,7 @@ private fun IptvHome() {
     }
     val liveItems = channels.filter { it.mediaType == "live" }
     val movieItems = channels.filter { it.mediaType == "movie" }
-    val visibleChannels = channels.filter { (selectedType == "all" || it.mediaType == selectedType) && (it.name.contains(search, true) || it.group.contains(search, true)) }
+    val visibleChannels = channels.filter { (selectedType == "all" || (selectedType == "favorites" && it.id in favoriteIds) || (selectedType == "recent" && it.id in recentIds) || it.mediaType == selectedType) && (it.name.contains(search, true) || it.group.contains(search, true)) }.sortedBy { if (selectedType == "recent") recentIds.indexOf(it.id).let { index -> if (index < 0) Int.MAX_VALUE else index } else 0 }
     val visibleSeries = seriesItems.filter { it.name.contains(search, true) || it.category.contains(search, true) }
 
     Column(Modifier.fillMaxSize().background(Color(0xFF09090D))) {
@@ -174,7 +187,7 @@ private fun IptvHome() {
             )
         }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("all" to "Keşfet", "live" to "Canlı TV", "movie" to "Filmler", "series" to "Diziler").forEach { pair ->
+            listOf("all" to "Keşfet", "live" to "Canlı TV", "movie" to "Filmler", "series" to "Diziler", "favorites" to "Favoriler", "recent" to "Son izlenenler").forEach { pair ->
                 Surface(onClick = { selectedType = pair.first }, color = if (selectedType == pair.first) Color(0xFFE50914) else Color(0xFF202027), shape = RoundedCornerShape(24.dp)) {
                     Text(pair.second, Modifier.padding(horizontal = 18.dp, vertical = 9.dp), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
@@ -258,7 +271,7 @@ private fun IptvHome() {
                         }
                     }
                 } else {
-                    item { Text(if (selectedType == "series") "DİZİ KÜTÜPHANESİ" else "İÇERİKLER", Modifier.padding(horizontal = 22.dp), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black) }
+                    item { Text(when (selectedType) { "series" -> "DİZİ KÜTÜPHANESİ"; "favorites" -> "FAVORİLERİM"; "recent" -> "SON İZLENENLER"; else -> "İÇERİKLER" }, Modifier.padding(horizontal = 22.dp), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Black) }
                     if (selectedType == "series") items(visibleSeries, key = { "series_" + it.id }) { series ->
                         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp).background(Color(0xFF1B1B22), RoundedCornerShape(12.dp)).clickable {
                             selectedSeries = series; loadingSeries = true
@@ -276,16 +289,20 @@ private fun IptvHome() {
                             Box(Modifier.size(50.dp).background(Brush.linearGradient(listOf(Color(0xFF68232E), Color(0xFF25212A))), RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) { Text(channel.name.take(1).uppercase(), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black) }
                             Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Text(channel.name, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(channel.group, color = Color.Gray, fontSize = 11.sp) }
                             Text(if (channel.mediaType == "movie") "FİLM" else "CANLI", color = Color(0xFFE66A70), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            IconButton(onClick = {
+                                favoriteIds = if (channel.id in favoriteIds) favoriteIds - channel.id else favoriteIds + channel.id
+                                preferences.edit().putStringSet("favorites_$activeProfileId", favoriteIds).apply()
+                            }, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.Star, "Favorilere ekle/çıkar", tint = if (channel.id in favoriteIds) Color(0xFFFFC857) else Color(0xFF777780)) }
                         }
                     }
                 }
             }
         }
         Row(Modifier.fillMaxWidth().background(Color(0xFF111116)).padding(vertical = 9.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-            listOf("all" to "Keşfet", "live" to "Canlı", "movie" to "Filmler", "series" to "Diziler").forEach { pair ->
+            listOf("all" to "Keşfet", "live" to "Canlı", "movie" to "Filmler", "series" to "Diziler", "favorites" to "Favoriler", "recent" to "Geçmiş").forEach { pair ->
                 Column(Modifier.weight(1f).clickable { selectedType = pair.first }.padding(3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(when (pair.first) { "live" -> Icons.Default.LiveTv; "movie" -> Icons.Default.Movie; "series" -> Icons.Default.VideoLibrary; else -> Icons.Default.Home }, pair.second, tint = if (selectedType == pair.first) Color(0xFFE50914) else Color(0xFF85858F), modifier = Modifier.size(21.dp))
-                    Text(pair.second, color = if (selectedType == pair.first) Color.White else Color(0xFF85858F), fontSize = 10.sp)
+                    Icon(when (pair.first) { "live" -> Icons.Default.LiveTv; "movie" -> Icons.Default.Movie; "series" -> Icons.Default.VideoLibrary; "favorites" -> Icons.Default.Star; "recent" -> Icons.Default.History; else -> Icons.Default.Home }, pair.second, tint = if (selectedType == pair.first) Color(0xFFE50914) else Color(0xFF85858F), modifier = Modifier.size(21.dp))
+                    Text(pair.second, color = if (selectedType == pair.first) Color.White else Color(0xFF85858F), fontSize = 9.sp, maxLines = 1)
                 }
             }
         }
