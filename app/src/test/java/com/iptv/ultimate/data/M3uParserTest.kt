@@ -15,7 +15,7 @@ class M3uParserTest {
         val channels = M3uParser.parse(input)
 
         assertEquals(1, channels.size)
-        assertEquals("Örnek Haber", channels.first().name)
+        assertEquals("Örnek, Haber", channels.first().name)
         assertEquals("Haber", channels.first().group)
         assertEquals("https://example.com/logo.png", channels.first().logo)
         assertEquals("https://example.com/live.m3u8", channels.first().url)
