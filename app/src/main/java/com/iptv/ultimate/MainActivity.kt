@@ -383,6 +383,9 @@ private fun IptvHome() {
                     if (liveItems.isNotEmpty()) item {
                         PremiumRail("Canlı Yayınlar", "ŞİMDİ İZLE", liveItems.take(16), playChannel)
                     }
+                    if (episodeItems.isNotEmpty()) item {
+                        PremiumRail("Dizi Bölümleri", "M3U DİZİ ARŞİVİ", episodeItems.take(16), playChannel)
+                    }
                     if (seriesItems.isNotEmpty()) item {
                         PremiumSeriesRail("Diziler", "DİZİ ARŞİVİ", seriesItems.take(18)) { series ->
                             selectedSeries = series
