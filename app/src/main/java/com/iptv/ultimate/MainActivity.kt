@@ -242,7 +242,7 @@ private fun IptvHome() {
         }
         if (selected != null) {
             val activeItem = selected!!
-            val playbackQueue = channels.filter { it.mediaType == activeItem.mediaType }
+            val playbackQueue = if (activeItem.mediaType == "episode") seriesEpisodes else channels.filter { it.mediaType == activeItem.mediaType }
             val activeIndex = playbackQueue.indexOfFirst { it.id == activeItem.id }
             val previousItem = playbackQueue.getOrNull(activeIndex - 1)
             val nextItem = playbackQueue.getOrNull(activeIndex + 1)
@@ -513,6 +513,11 @@ private fun IptvHome() {
                             }
                             TextButton(enabled = !loading, onClick = {
                                 activeProfileId = profile.id; selectedLiveGroup = "Tümü"; preferences.edit().putString("active_profile_id", profile.id).apply()
+                                player.stop()
+                                selected = null
+                                channels = emptyList()
+                                seriesItems = emptyList()
+                                seriesEpisodes = emptyList()
                                 scope.launch {
                                     loading = true; status = "${profile.name} yükleniyor…"
                                     runCatching {
@@ -536,7 +541,7 @@ private fun IptvHome() {
                                         val next = remaining.firstOrNull()
                                         if (next == null) { channels = emptyList(); status = "Aktif profil silindi." }
                                         else if (next.type == "xtream") runCatching { withContext(Dispatchers.IO) { xtreamRepository.login(next.server, next.username, ProfilePasswordVault.decrypt(next.encryptedPassword)) } }.onSuccess { channels = it.channels; seriesItems = it.series; status = "${next.name} yüklendi." }.onFailure { channels = emptyList(); seriesItems = emptyList(); status = it.message ?: "Profil yüklenemedi." }
-                                        else runCatching { repository.load(next.url) }.onSuccess { channels = it; seriesItems = emptyList(); status = "${next.name} yüklendi." }.onFailure { channels = emptyList(); status = it.message ?: "Profil yüklenemedi." }
+                                        else runCatching { repository.load(next.url) }.onSuccess { channels = it; seriesItems = emptyList(); status = "${next.name} yüklendi." }.onFailure { channels = emptyList(); seriesItems = emptyList(); status = it.message ?: "Profil yüklenemedi." }
                                         loading = false
                                     }
                                 }
