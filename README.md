@@ -25,7 +25,6 @@ Kotlin + Jetpack Compose tabanlı Android telefon ve Android TV IPTV oynatıcı 
 Projeyi Android Studio ile açıp Gradle senkronizasyonu yaptıktan sonra `app` yapılandırmasını çalıştırabilirsiniz. GitHub Actions iş akışı her push ve pull request'te `testDebugUnitTest` ve `assembleDebug` görevlerini çalıştırır.
 
 ## Henüz tamamlanmayanlar
-- Xtream dizi kataloğu ve bölüm seçimi
 - Yayınların toplu erişilebilirlik / sağlık testi
 - Kayıtlı listeleri uygulama içinden yönetme ve silme
 - Gelişmiş TV kumandası odak akışı ve gerçek Android TV cihaz testi
