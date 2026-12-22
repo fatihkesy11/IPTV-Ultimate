@@ -75,6 +75,7 @@ private fun IptvHome() {
     var selectedType by remember { mutableStateOf("all") }
     var status by remember { mutableStateOf("M3U bağlantınızı ekleyerek başlayın.") }
     var loading by remember { mutableStateOf(false) }
+    var checkingStreams by remember { mutableStateOf(false) }
     var addDialog by remember { mutableStateOf(false) }
     var manageDialog by remember { mutableStateOf(false) }
     var savedPlaylistUrls by remember { mutableStateOf(emptyList<String>()) }
@@ -154,6 +155,23 @@ private fun IptvHome() {
             FilterChip(selected = selectedType == "live", onClick = { selectedType = "live" }, label = { Text("Canlı TV") })
             FilterChip(selected = selectedType == "movie", onClick = { selectedType = "movie" }, label = { Text("Filmler") })
             FilterChip(selected = selectedType == "series", onClick = { selectedType = "series" }, label = { Text("Diziler") })
+        }
+        if (channels.isNotEmpty()) {
+            TextButton(
+                enabled = !loading && !checkingStreams,
+                onClick = {
+                    scope.launch {
+                        checkingStreams = true
+                        status = "Yayın bağlantıları kontrol ediliyor…"
+                        val (available, total) = repository.checkStreams(channels.take(300))
+                        status = "$available / $total yayın erişilebilir. İlk 300 yayın kontrol edildi."
+                        checkingStreams = false
+                    }
+                }
+            ) {
+                if (checkingStreams) CircularProgressIndicator(Modifier.size(16.dp))
+                else Text("YAYINLARI TEST ET")
+            }
         }
         val visibleChannels = channels.filter {
             (selectedType == "all" || it.mediaType == selectedType) &&
