@@ -205,6 +205,8 @@ private fun IptvHome() {
     }
     val liveItems = channels.filter { it.mediaType == "live" }
     val movieItems = channels.filter { it.mediaType == "movie" }
+    val recentItems = recentIds.mapNotNull { id -> channels.firstOrNull { it.id == id } }
+    val favoriteItems = channels.filter { it.id in favoriteIds }
     val visibleChannels = channels.filter { (selectedType == "all" || (selectedType == "favorites" && it.id in favoriteIds) || (selectedType == "recent" && it.id in recentIds) || it.mediaType == selectedType) && (it.name.contains(search, true) || it.group.contains(search, true)) }.sortedBy { if (selectedType == "recent") recentIds.indexOf(it.id).let { index -> if (index < 0) Int.MAX_VALUE else index } else 0 }
     val visibleSeries = seriesItems.filter { it.name.contains(search, true) || it.category.contains(search, true) }
 
@@ -341,7 +343,7 @@ private fun IptvHome() {
                             }
                             Text(active?.name ?: "Henüz profil eklenmedi", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                             Text(when (active?.type) { "xtream" -> "Xtream Codes hesabı"; "m3u" -> "M3U oynatma listesi"; else -> "Bağlı kullanıcı bulunmuyor" }, color = Color(0xFFB5C2DF), fontSize = 12.sp)
-                            if (active != null) Text(if (active.type == "xtream") "Sunucu: " + active.server + "   •   Kullanıcı: " + active.username else "Kaynak: " + active.url, color = Color(0xFF9AAAC8), fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            if (active != null) Text(if (active.type == "xtream") "Sunucu: " + active.server + "   •   Kullanıcı: " + active.username else "Kaynak: " + safePlaylistAddress(active.url), color = Color(0xFF9AAAC8), fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                                 Text("${liveItems.size} canlı", color = Color.White, fontSize = 12.sp)
                                 Text("${movieItems.size} film", color = Color.White, fontSize = 12.sp)
@@ -367,6 +369,12 @@ private fun IptvHome() {
                                 }
                             }) { if (checkingStreams) CircularProgressIndicator(Modifier.size(15.dp), color = Violet) else Text("BAĞLANTILARI TEST ET", color = Color(0xFFB5A3FF), fontSize = 10.sp) }
                         }
+                    }
+                    if (recentItems.isNotEmpty()) item {
+                        PremiumRail("Kaldığın Yerden Devam Et", "SON İZLENENLER", recentItems.take(16), playChannel)
+                    }
+                    if (favoriteItems.isNotEmpty()) item {
+                        PremiumRail("Favorilerin", "SENİN LİSTEN", favoriteItems.take(16), playChannel)
                     }
                     if (movieItems.isNotEmpty()) item {
                         PremiumRail("Öne Çıkan Filmler", "FİLM ARŞİVİ", movieItems.take(16), playChannel)
@@ -725,6 +733,13 @@ private fun preferencesEpgSave(context: Context, profileId: String, address: Str
     context.getSharedPreferences("iptv_ultimate", Context.MODE_PRIVATE).edit()
         .putString("xmltv_url_$profileId", address).apply()
 }
+
+private fun safePlaylistAddress(value: String): String = runCatching {
+    val uri = Uri.parse(value)
+    val host = uri.host ?: return@runCatching "Bağlantı adresi kayıtlı"
+    val port = if (uri.port >= 0) ":${uri.port}" else ""
+    "${uri.scheme ?: "https"}://$host$port"
+}.getOrDefault("Bağlantı adresi kayıtlı")
 
 private fun normalizeEpgName(value: String): String = value.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() }
 
