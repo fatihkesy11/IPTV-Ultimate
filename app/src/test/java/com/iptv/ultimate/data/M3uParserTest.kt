@@ -8,7 +8,7 @@ class M3uParserTest {
     fun parsesChannelMetadataAndStreamUrl() {
         val input = """
             #EXTM3U
-            #EXTINF:-1 tvg-logo="https://example.com/logo.png" group-title="Haber",Örnek, Haber
+            #EXTINF:-1 tvg-logo="https://example.com/logo.png" tvg-id="example.news" group-title="Haber",Örnek, Haber
             https://example.com/live.m3u8
         """.trimIndent()
 
@@ -18,6 +18,7 @@ class M3uParserTest {
         assertEquals("Örnek, Haber", channels.first().name)
         assertEquals("Haber", channels.first().group)
         assertEquals("https://example.com/logo.png", channels.first().logo)
+        assertEquals("example.news", channels.first().tvgId)
         assertEquals("https://example.com/live.m3u8", channels.first().url)
     }
 
