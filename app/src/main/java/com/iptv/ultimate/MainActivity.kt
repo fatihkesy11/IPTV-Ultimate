@@ -391,11 +391,34 @@ private fun IptvHome() {
                             val now = System.currentTimeMillis()
                             val current = matched.firstOrNull { now >= it.startMillis && now < it.stopMillis }
                             val next = matched.firstOrNull { it.startMillis >= now }
-                            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).background(Color(0xFF1B1B22), RoundedCornerShape(12.dp)).padding(13.dp)) {
-                                Text(channel.name, color = Color.White, fontWeight = FontWeight.Bold)
-                                Text(current?.let { formatEpgTime(it.startMillis) + "  " + it.title } ?: "Şu anda program bilgisi yok", color = Color(0xFFE6BD71), fontSize = 13.sp)
-                                Text(next?.let { "Sıradaki  " + formatEpgTime(it.startMillis) + "  " + it.title } ?: "Sonraki program bilgisi yok", color = Color.LightGray, fontSize = 12.sp)
+                            var guideFocused by remember(channel.id) { mutableStateOf(false) }
+                            Column(
+                                Modifier.fillMaxWidth().padding(horizontal = 20.dp)
+                                    .onFocusChanged { guideFocused = it.isFocused }
+                                    .focusable()
+                                    .border(if (guideFocused) 2.dp else 1.dp, if (guideFocused) Violet else Color(0xFF293957), RoundedCornerShape(12.dp))
+                                    .background(Color(0xFF1B1B22), RoundedCornerShape(12.dp))
+                                    .clickable { playChannel(channel) }
+                                    .padding(13.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(channel.name, Modifier.weight(1f), color = Color.White, fontWeight = FontWeight.Bold)
+                                    Text(channel.group.ifBlank { "CANLI" }, color = Color(0xFF9AAAC8), fontSize = 10.sp, maxLines = 1)
+                                }
+                                Text(current?.let { formatEpgTime(it.startMillis) + "  " + it.title } ?: "Şu anda program bilgisi yok", color = Color(0xFFE6BD71), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (current != null) {
+                                    val progress = ((now - current.startMillis).toFloat() / (current.stopMillis - current.startMillis).coerceAtLeast(1L)).coerceIn(0f, 1f)
+                                    Box(Modifier.fillMaxWidth().height(4.dp).background(Color(0xFF354363), RoundedCornerShape(4.dp))) {
+                                        Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(Violet, RoundedCornerShape(4.dp)))
+                                    }
+                                    Text("${formatEpgTime(current.startMillis)} – ${formatEpgTime(current.stopMillis)}", color = Color(0xFF9AAAC8), fontSize = 10.sp)
+                                }
+                                Text(next?.let { "SONRAKİ  ${formatEpgTime(it.startMillis)}  ${it.title}" } ?: "Sonraki program bilgisi yok", color = Color.LightGray, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 if (current != null && current.description.isNotBlank()) Text(current.description, color = Color.Gray, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                    Text("KANALI İZLE  ›", color = Color(0xFFB9A8FF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
                     } else if (selectedType == "series") items(visibleSeries, key = { "series_" + it.id }) { series ->
