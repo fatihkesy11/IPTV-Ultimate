@@ -33,6 +33,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.iptv.ultimate.data.Channel
 import com.iptv.ultimate.data.PlaylistRepository
+import com.iptv.ultimate.data.SeriesItem
 import com.iptv.ultimate.data.XtreamRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -63,6 +64,10 @@ private fun IptvHome() {
     DisposableEffect(Unit) { onDispose { player.release() } }
     var url by remember { mutableStateOf("") }
     var channels by remember { mutableStateOf(emptyList<Channel>()) }
+    var seriesItems by remember { mutableStateOf(emptyList<SeriesItem>()) }
+    var selectedSeries by remember { mutableStateOf<SeriesItem?>(null) }
+    var seriesEpisodes by remember { mutableStateOf(emptyList<Channel>()) }
+    var loadingSeries by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<Channel?>(null) }
     var search by remember { mutableStateOf("") }
     var selectedType by remember { mutableStateOf("all") }
@@ -141,14 +146,45 @@ private fun IptvHome() {
             FilterChip(selected = selectedType == "all", onClick = { selectedType = "all" }, label = { Text("Tümü") })
             FilterChip(selected = selectedType == "live", onClick = { selectedType = "live" }, label = { Text("Canlı TV") })
             FilterChip(selected = selectedType == "movie", onClick = { selectedType = "movie" }, label = { Text("Filmler") })
+            FilterChip(selected = selectedType == "series", onClick = { selectedType = "series" }, label = { Text("Diziler") })
         }
         val visibleChannels = channels.filter {
             (selectedType == "all" || it.mediaType == selectedType) &&
                 (it.name.contains(search, true) || it.group.contains(search, true))
         }
-        Text("İÇERİK  •  ${visibleChannels.size}", color = Color.LightGray, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        val visibleSeries = seriesItems.filter {
+            it.name.contains(search, true) || it.category.contains(search, true)
+        }
+        val contentCount = if (selectedType == "series") visibleSeries.size else visibleChannels.size
+        Text("İÇERİK  •  \$contentCount", color = Color.LightGray, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.weight(1f)) {
-            items(visibleChannels, key = { it.id }) { channel ->
+            if (selectedType == "series") {
+                items(visibleSeries, key = { "series_\${it.id}" }) { series ->
+                    Row(
+                        Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(12.dp))
+                            .clickable {
+                                selectedSeries = series
+                                loadingSeries = true
+                                seriesEpisodes = emptyList()
+                                scope.launch {
+                                    runCatching { withContext(Dispatchers.IO) { xtreamRepository.loadSeriesEpisodes(series) } }
+                                        .onSuccess { seriesEpisodes = it }
+                                        .onFailure { status = it.message ?: "Dizi bölümleri yüklenemedi." }
+                                    loadingSeries = false
+                                }
+                            }.padding(13.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.LiveTv, null, tint = Violet)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(series.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                            Text(series.category, color = Color.LightGray, fontSize = 11.sp)
+                        }
+                        Text("DİZİ", color = Violet, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            } else items(visibleChannels, key = { it.id }) { channel ->
                 Row(
                     Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(12.dp))
                         .clickable {
@@ -171,6 +207,38 @@ private fun IptvHome() {
         }
     }
 
+    if (selectedSeries != null) {
+        AlertDialog(
+            onDismissRequest = { if (!loadingSeries) selectedSeries = null },
+            title = { Text(selectedSeries?.name ?: "Dizi bölümleri") },
+            text = {
+                when {
+                    loadingSeries -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator()
+                    }
+                    seriesEpisodes.isEmpty() -> Text("Bu dizi için bölüm bulunamadı.")
+                    else -> LazyColumn(Modifier.heightIn(max = 360.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(seriesEpisodes, key = { it.id }) { episode ->
+                            TextButton(
+                                onClick = {
+                                    selected = episode
+                                    player.setMediaItem(MediaItem.fromUri(Uri.parse(episode.url)))
+                                    player.prepare()
+                                    player.play()
+                                    selectedSeries = null
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(episode.name, color = Color.White)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { if (!loadingSeries) selectedSeries = null }) { Text("KAPAT") } }
+        )
+    }
+
     if (xtreamDialog) {
         AlertDialog(
             onDismissRequest = { if (!loading) xtreamDialog = false },
@@ -191,7 +259,8 @@ private fun IptvHome() {
                         runCatching { withContext(Dispatchers.IO) { xtreamRepository.login(xtreamServer.trim(), xtreamUsername.trim(), xtreamPassword) } }
                             .onSuccess { result ->
                                 channels = (channels + result.channels).distinctBy { it.url }
-                                status = "Xtream: ${result.accountStatus}. ${result.channels.count { it.mediaType == "live" }} canlı kanal ve ${result.channels.count { it.mediaType == "movie" }} film yüklendi."
+                                seriesItems = (seriesItems + result.series).distinctBy { it.id }
+                                status = "Xtream: ${result.accountStatus}. ${result.channels.count { it.mediaType == "live" }} canlı, ${result.channels.count { it.mediaType == "movie" }} film ve ${result.series.size} dizi yüklendi."
                                 xtreamPassword = ""
                                 xtreamDialog = false
                             }
