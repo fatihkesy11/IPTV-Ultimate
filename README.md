@@ -9,7 +9,8 @@ Kotlin + Jetpack Compose tabanlı Android telefon ve Android TV IPTV oynatıcı 
 - İçerik filtreleri: tümü, canlı TV, filmler ve diziler
 - Türkçe, koyu temalı Compose arayüzü
 - Birden fazla M3U / M3U8 bağlantısını toplu ekleme (satır, virgül veya noktalı virgülle ayırma)
-- Liste adreslerini cihazda saklama ve uygulama açılışında yeniden yükleme
+- Liste adreslerini cihazda saklama, uygulama açılışında yeniden yükleme ve uygulama içinden silme
+- Eşzamanlı, sınırlı sayıda bağlantıyla ilk 300 yayın için erişilebilirlik kontrolü
 - M3U kanal adı, grup ve logo metadatasını ayrıştırma
 - Kanal ve kategori adına göre arama
 - AndroidX Media3 / ExoPlayer ile yayın oynatma
@@ -25,8 +26,7 @@ Kotlin + Jetpack Compose tabanlı Android telefon ve Android TV IPTV oynatıcı 
 Projeyi Android Studio ile açıp Gradle senkronizasyonu yaptıktan sonra `app` yapılandırmasını çalıştırabilirsiniz. GitHub Actions iş akışı her push ve pull request'te `testDebugUnitTest` ve `assembleDebug` görevlerini çalıştırır.
 
 ## Henüz tamamlanmayanlar
-- Yayınların toplu erişilebilirlik / sağlık testi
-- Kayıtlı listeleri uygulama içinden yönetme ve silme
+- Gelişmiş yayın sağlık ölçümleri (bit hızı, codec ve sürekli oynatma kararlılığı)
 - Gelişmiş TV kumandası odak akışı ve gerçek Android TV cihaz testi
 - Gerçek sağlayıcı listeleriyle cihaz üzerinde oynatma testi
 
