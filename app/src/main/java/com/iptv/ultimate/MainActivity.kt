@@ -249,7 +249,7 @@ private fun IptvHome() {
                                                     .onSuccess { restored.addAll(it) }
                                             }
                                             channels = restored.distinctBy { it.url }
-                                            status = "\${remaining.size} kayıtlı liste kaldı."
+                                            status = "${remaining.size} kayıtlı liste kaldı."
                                             loading = false
                                         }
                                     }
