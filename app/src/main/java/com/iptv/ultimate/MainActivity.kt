@@ -89,20 +89,6 @@ private fun IptvHome() {
     val xmlTvRepository = remember { XmlTvRepository() }
     val player = remember { ExoPlayer.Builder(context).build() }
     DisposableEffect(Unit) { onDispose { player.release() } }
-    DisposableEffect(player) {
-        val listener = object : Player.Listener {
-            override fun onPlayerError(error: PlaybackException) {
-                playbackError = error.localizedMessage ?: "Yayın başlatılamadı. Bağlantıyı kontrol edin."
-                playbackBuffering = false
-            }
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                playbackBuffering = playbackState == Player.STATE_BUFFERING
-                if (playbackState == Player.STATE_READY) playbackError = null
-            }
-        }
-        player.addListener(listener)
-        onDispose { player.removeListener(listener) }
-    }
     var url by remember { mutableStateOf("") }
     var channels by remember { mutableStateOf(emptyList<Channel>()) }
     var seriesItems by remember { mutableStateOf(emptyList<SeriesItem>()) }
@@ -133,6 +119,20 @@ private fun IptvHome() {
     var xtreamPassword by remember { mutableStateOf("") }
     var xtreamProfileName by remember { mutableStateOf("") }
     var epgUrl by remember { mutableStateOf("") }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                playbackError = error.localizedMessage ?: "Yayın başlatılamadı. Bağlantıyı kontrol edin."
+                playbackBuffering = false
+            }
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                playbackBuffering = playbackState == Player.STATE_BUFFERING
+                if (playbackState == Player.STATE_READY) playbackError = null
+            }
+        }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
     var epgPrograms by remember { mutableStateOf(emptyList<EpgProgram>()) }
     var epgDialog by remember { mutableStateOf(false) }
     var loadingEpg by remember { mutableStateOf(false) }
